@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Longbox</title>
+<meta name="description" content="Track the Marvel and DC comics you own, want and have read.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='9' height='10' rx='2' fill='%230093c9'/%3E%3Crect x='12' y='3' width='9' height='12' rx='2' fill='%23d81b66'/%3E%3Crect x='21' y='7' width='8' height='8' rx='2' fill='%23ffcf1a'/%3E%3Crect x='2' y='12' width='28' height='17' rx='2' fill='%2310203a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#dce6ed; --panel:#fbfdfe; --well:#eaf1f5; --ink:#10203a; --soft:#4d5e76; --line:#c3d0da;
+  --cyan:#0093c9; --magenta:#d81b66; --yellow:#ffcf1a; --navy:#10203a; --on-navy:#fff;
+  --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0a1322; --panel:#132038; --well:#1c2c49; --ink:#eaf1f8; --soft:#a5b5ca; --line:#304363;
+  --navy:#dce6ed; --on-navy:#10203a;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:900;line-height:1;margin:0;text-wrap:balance}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:24px;padding-bottom:26px}
+h1{font-size:clamp(2.2rem,6vw,3.4rem)}
+h1 a{text-decoration:none}
+
+/* The tabs are the dividers in a comic longbox */
+.tabs{display:flex;gap:6px;align-items:flex-end}
+.tabs a{--c:var(--navy);--on:var(--on-navy);flex:0 1 170px;min-width:0;padding:9px 14px 10px;border-radius:10px 10px 0 0;background:var(--c);color:var(--on);
+  font:800 1.3rem/1.1 var(--display);text-decoration:none;display:flex;justify-content:space-between;gap:8px;transition:padding .15s}
+.tabs a[data-tab=owned]{--c:#00719b;--on:#fff}
+.tabs a[data-tab=want]{--c:var(--magenta);--on:#fff}
+.tabs a[data-tab=read]{--c:var(--yellow);--on:#10203a}
+.tabs a:hover{padding-bottom:15px}
+.tabs a[aria-current]{padding-bottom:22px}
+.tabs span{font-variant-numeric:tabular-nums}
+.box{background:var(--panel);border-top:8px solid var(--edge,var(--navy));min-height:70vh;padding:24px 0 64px}
+body[data-tab=owned]{--edge:#00719b} body[data-tab=want]{--edge:var(--magenta)} body[data-tab=read]{--edge:var(--yellow)}
+
+.btn{border:1.5px solid var(--ink);background:transparent;border-radius:8px;padding:8px 14px;min-height:42px;font-weight:700;white-space:nowrap}
+.btn:hover{background:var(--well)}
+.btn.main{background:var(--navy);color:var(--on-navy);border-color:var(--navy)}
+.btn.main:hover{opacity:.88}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tools{margin-bottom:22px}
+input[type=search],input[type=password],select{background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;min-height:42px;min-width:0}
+input[type=search]{flex:1 1 240px}
+input::placeholder{color:var(--soft);opacity:1}
+.note{color:var(--soft);margin:0 0 18px;max-width:68ch}
+.banner{background:var(--yellow);color:#10203a;padding:10px 0}
+.banner .wrap{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner .btn{border-color:#10203a}.banner .btn:hover{background:#fff6}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:26px 18px;list-style:none;margin:0;padding:0}
+.card{min-width:0;display:flex;flex-direction:column}
+.cover{position:relative;display:block;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:var(--c,#00719b);color:#fff;text-decoration:none;box-shadow:0 1px 3px #10203a55}
+.cover.dc{--c:#1b4fa8}.cover.marvel{--c:#b3182b}
+.cover::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#ffffff3d 28%,transparent 31%) 0 0/9px 9px;-webkit-mask:linear-gradient(155deg,transparent 45%,#000);mask:linear-gradient(155deg,transparent 45%,#000)}
+.cover b{position:absolute;inset:12px 10px auto;font:900 1.65rem/.95 var(--display);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.cover i{position:absolute;right:10px;bottom:8px;font:900 2.6rem/1 var(--display)}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+a.cover:hover{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--cyan)}
+.card h3{font:700 1rem/1.25 var(--body);margin:10px 0 2px;overflow-wrap:anywhere}
+.card h3 a{text-decoration:none}.card h3 a:hover{text-decoration:underline}
+.card p{margin:0 0 10px;color:var(--soft);font-size:.9rem;line-height:1.35}
+.marks{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:auto}
+.marks button{border:1.5px solid var(--line);background:transparent;border-radius:6px;padding:6px 0;min-height:40px;font-size:.88rem;font-weight:700}
+.marks button:hover:not(:disabled){border-color:var(--ink)}
+.marks button:disabled{color:var(--soft);opacity:.45;cursor:default}
+.marks [aria-pressed=true]{color:#fff;border-color:transparent}
+.marks [data-m=owned][aria-pressed=true]{background:#00719b}
+.marks [data-m=want][aria-pressed=true]{background:var(--magenta)}
+.marks [data-m=read][aria-pressed=true]{background:var(--yellow);color:#10203a}
+
+.volhead{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin:14px 0 22px}
+.volhead h2{font-size:clamp(1.9rem,5vw,3rem)}
+.volhead p{margin:6px 0 0;color:var(--soft)}
+.empty{max-width:54ch;padding:36px 0}
+.empty h2{font-size:2.1rem;margin-bottom:10px}
+.empty p{margin:0 0 18px}
+.empty ol{padding-left:1.3em;margin:0 0 20px}.empty li{margin-bottom:6px}
+.empty form{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.empty form input{flex:1 1 240px}
+.error{color:var(--magenta);font-weight:700}
+@media (prefers-color-scheme:dark){.error{color:#ff8ab5}}
+.more{text-align:center;margin-top:34px}
+footer{padding:22px 0 40px;color:var(--soft);font-size:.9rem}
+dialog{border:0;border-radius:12px;background:var(--panel);color:var(--ink);padding:26px;width:min(480px,calc(100vw - 32px))}
+dialog::backdrop{background:#0a1322b3}
+dialog h2{font-size:1.9rem;margin-bottom:16px}
+dialog section{border-top:1px solid var(--line);padding:16px 0}
+dialog section p{margin:0 0 12px;color:var(--soft)}
+#toast{position:fixed;width:max-content;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:var(--on-navy);border-radius:10px;padding:10px 10px 10px 18px;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 32px);z-index:5;min-height:52px}
+#toast button{border:0;background:var(--yellow);color:#10203a;border-radius:6px;padding:6px 14px;min-height:36px;font-weight:700}
+@media (max-width:560px){
+  .wrap{padding:0 14px}
+  .tabs{gap:4px}.tabs a{flex:1 1 0;padding-left:9px;padding-right:9px;font-size:1.1rem;gap:4px}
+  .tools select{flex:1 1 0}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1><a href="#browse">My Longbox</a></h1>
+  <button class="btn" id="openSettings">Settings</button>
+</div></header>
+<nav class="wrap tabs" aria-label="Collection">
+  <a href="#browse" data-tab="browse">Browse</a>
+  <a href="#owned" data-tab="owned">Own <span></span></a>
+  <a href="#want" data-tab="want">Want <span></span></a>
+  <a href="#read" data-tab="read">Read <span></span></a>
+</nav>
+<div class="box">
+  <main class="wrap" id="main"></main>
+</div>
+<footer><div class="wrap">Comic data and covers from <a href="https://comicvine.gamespot.com/">Comic Vine</a>. A personal, non-commercial project, not affiliated with Marvel or DC.</div></footer>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <h2 id="setTitle">Settings</h2>
+  <section>
+    <p>Your lists are saved in this browser only. Download a backup to keep them safe or move them to another device.</p>
+    <div class="row"><button class="btn" id="export">Download backup</button><button class="btn" id="importBtn">Restore backup</button></div>
+    <input type="file" id="import" accept=".json,application/json" hidden>
+  </section>
+  <section>
+    <p id="keyState"></p>
+    <div class="row"><button class="btn" id="refresh">Refresh series list</button><button class="btn" id="forget">Remove API key</button></div>
+  </section>
+  <form method="dialog"><button class="btn main">Done</button></form>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<script>
+"use strict";
+// Optional: paste your Comic Vine API key between the quotes to skip the Connect screen.
+// Anyone who can see this file or the live site can read it.
+const SITE_KEY = "";
+
+const API = "https://comicvine.gamespot.com/api/";
+const PUBS = { marvel:{id:31,name:"Marvel",check:/marvel/i}, dc:{id:10,name:"DC",check:/\bdc\b/i} };
+const PAGE = 40, DAY = 864e5;
+// Well-known series shown first when the search box is empty.
+const FIRST = ["The Amazing Spider-Man","Batman","The Uncanny X-Men","Superman","Detective Comics","Fantastic Four","Action Comics","The Avengers","Wonder Woman","Daredevil","The Flash","The Incredible Hulk","Green Lantern","Iron Man","Justice League of America","The Mighty Thor","Captain America","Nightwing","Wolverine","Teen Titans"];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const safeUrl = u => /^https:\/\//.test(u || "") ? u : "";
+const norm = s => String(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const bare = s => norm(s).replace(/^the /,"");
+const main = $("#main");
+
+/* ---------- storage ---------- */
+const memory = {};
+let storageOK = true;
+const store = {
+  get(k){ try{ return localStorage.getItem(k) ?? memory[k] ?? null }catch{ return memory[k] ?? null } },
+  set(k,v){ memory[k]=v; try{ localStorage.setItem(k,v); storageOK=true }catch{ storageOK=false } },
+  del(k){ delete memory[k]; try{ localStorage.removeItem(k) }catch{} }
+};
+// API responses are cached in IndexedDB so repeat visits make few requests.
+const cache = {
+  mem:new Map(), db:null,
+  open(){ return this.db ||= new Promise(res=>{ try{
+    const r=indexedDB.open("longbox-cache",1);
+    r.onupgradeneeded=()=>r.result.createObjectStore("kv");
+    r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);
+  }catch{ res(null) } }) },
+  async get(k,maxAge){
+    let hit=this.mem.get(k);
+    if(!hit){ const db=await this.open(); if(db) hit=await new Promise(res=>{ const r=db.transaction("kv").objectStore("kv").get(k); r.onsuccess=()=>res(r.result); r.onerror=()=>res(null) }) }
+    return hit && Date.now()-hit.t<maxAge ? hit.v : null;
+  },
+  async set(k,v){ const e={t:Date.now(),v}; this.mem.set(k,e); const db=await this.open(); if(db) try{ db.transaction("kv","readwrite").objectStore("kv").put(e,k) }catch{} },
+  async clear(){ this.mem.clear(); const db=await this.open(); if(db) try{ db.transaction("kv","readwrite").objectStore("kv").clear() }catch{} }
+};
+
+let demo = store.get("longbox-demo")==="1";
+let apiKey = store.get("longbox-key") || SITE_KEY;
+let comics = {};
+const shelf = () => demo ? "longbox-sample" : "longbox-comics";
+function loadComics(){ comics={}; try{ for(const c of Object.values(JSON.parse(store.get(shelf()))||{})) addClean(c) }catch{} }
+function addClean(c){
+  if(!c || !/^[\w-]{1,40}$/.test(String(c.id))) return false;
+  if(!(c.owned||c.want||c.read)) return false;
+  const t=v=>String(v??"").slice(0,300);
+  comics[c.id]={id:String(c.id),num:t(c.num),title:t(c.title),volId:t(c.volId).replace(/[^\w-]/g,""),vol:t(c.vol),pub:PUBS[c.pub]?c.pub:"",
+    date:t(c.date),img:safeUrl(t(c.img)),url:safeUrl(t(c.url)),owned:!!c.owned,want:!!c.want&&!c.owned,read:!!c.read,at:+c.at||Date.now()};
+  return true;
+}
+function save(){ store.set(shelf(),JSON.stringify(comics)); counts(); if(!storageOK) toast("This browser isn't letting the site save. Download a backup in Settings before you leave.") }
+function counts(){ for(const t of ["owned","want","read"]) $(`.tabs [data-tab=${t}] span`).textContent=Object.values(comics).filter(c=>c[t]).length }
+
+/* ---------- Comic Vine (JSONP, because the API has no CORS headers) ---------- */
+let queue=Promise.resolve(), cbN=0;
+function api(path,params){
+  const run=()=>new Promise((res,rej)=>{
+    const cb="longboxCb"+(++cbN), s=document.createElement("script");
+    const done=(f,v)=>{ clearTimeout(timer); s.remove(); window[cb]=()=>{}; setTimeout(()=>f(v),0) };
+    const timer=setTimeout(()=>done(rej,new Error("Comic Vine took too long to answer. Try again in a minute.")),90000);
+    window[cb]=d=>{
+      if(d.status_code===1) return done(res,d);
+      done(rej,new Error(d.status_code===107?"You've reached Comic Vine's hourly limit. Try again in an hour.":d.status_code===100?"Comic Vine didn't accept that API key.":"Comic Vine returned an error: "+d.error));
+    };
+    s.onerror=()=>done(rej,new Error("Couldn't load from Comic Vine. Check that your API key is right and you're online. If both are fine, you may have hit the hourly limit, or an ad blocker may be stopping it."));
+    s.referrerPolicy="no-referrer";
+    s.src=API+path+"/?"+new URLSearchParams({api_key:apiKey,format:"jsonp",json_callback:cb,...params});
+    document.head.append(s);
+  });
+  const p=queue.then(run);
+  // One at a time with a gap: Comic Vine blocks bursts.
+  queue=p.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1100)));
+  return p;
+}
+const cover = i => safeUrl(i?.medium_url||i?.small_url||i?.original_url);
+
+const live = {
+  async catalogue(){
+    const out=[];
+    for(const [pub,p] of Object.entries(PUBS)){
+      let list=await cache.get("cat-"+pub,7*DAY);
+      if(!list){
+        const d=await api("publisher/4010-"+p.id,{field_list:"id,name,volumes"});
+        if(!p.check.test(d.results?.name||"")||!d.results.volumes?.length) throw new Error("Comic Vine didn't return the "+p.name+" series list. Try again later.");
+        list=d.results.volumes.filter(v=>v.name).map(v=>[v.id,v.name]);
+        await cache.set("cat-"+pub,list);
+      }
+      for(const [id,name] of list) out.push({id:String(id),name,pub});
+    }
+    return out;
+  },
+  async details(ids){
+    const out={}, need=[];
+    for(const id of ids){ const c=await cache.get("vol-"+id,30*DAY); c?out[id]=c:need.push(id) }
+    if(need.length){
+      const d=await api("volumes",{filter:"id:"+need.join("|"),field_list:"id,start_year,count_of_issues,image",limit:100});
+      for(const v of d.results){ const x={year:v.start_year,count:v.count_of_issues,img:cover(v.image)}; out[v.id]=x; cache.set("vol-"+v.id,x) }
+    }
+    return out;
+  },
+  async issues(vol,offset){
+    const k=`iss-${vol.id}-${offset}`; let r=await cache.get(k,2*DAY);
+    if(!r){
+      const d=await api("issues",{filter:"volume:"+vol.id,sort:"cover_date:asc",limit:100,offset,field_list:"id,name,issue_number,cover_date,image,site_detail_url"});
+      r={total:d.number_of_total_results,items:d.results.map(i=>({id:String(i.id),num:i.issue_number||"",title:i.name||"",date:i.cover_date||"",img:cover(i.image),url:safeUrl(i.site_detail_url)}))};
+      cache.set(k,r);
+    }
+    return r;
+  }
+};
+const sample = {
+  list:[["The Amazing Spider-Man","marvel"],["Batman","dc"],["The Uncanny X-Men","marvel"],["Superman","dc"],["Detective Comics","dc"],["Fantastic Four","marvel"],["Action Comics","dc"],["The Avengers","marvel"],["Wonder Woman","dc"],["Daredevil","marvel"],["The Flash","dc"],["The Incredible Hulk","marvel"]],
+  async catalogue(){ return this.list.map(([name,pub],i)=>({id:"s"+i,name,pub})) },
+  async details(ids){ return Object.fromEntries(ids.map(id=>[id,{count:12}])) },
+  async issues(vol){ return {total:12,items:Array.from({length:12},(_,i)=>({id:vol.id+"-"+(i+1),num:String(i+1),title:"",date:"",img:"",url:""}))} }
+};
+const source = () => demo ? sample : live;
+
+/* ---------- pieces ---------- */
+const coverHTML=(name,num,pub,img)=>`<b>${esc(name)}</b>${num?`<i>#${esc(num)}</i>`:""}${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}`;
+// A cover that fails to load falls back to the lettered one beneath it.
+document.addEventListener("error",e=>{ if(e.target.tagName==="IMG") e.target.remove() },true);
+const when=d=>{ const m=/^(\d{4})-(\d\d)/.exec(d||""); return m?new Date(+m[1],m[2]-1).toLocaleDateString(undefined,{month:"short",year:"numeric"}):"" };
+const shown=new Map(); // issues on screen, by id
+function marks(c){
+  const m=comics[c.id]||{}, label=`${c.vol} #${c.num}`;
+  return [["owned","Own"],["want","Want"],["read","Read"]].map(([k,t])=>`<button data-m="${k}" aria-pressed="${!!m[k]}" aria-label="${t}: ${esc(label)}"${k==="want"&&m.owned?' disabled title="You own this one"':""}>${t}</button>`).join("");
+}
+function issueCard(c,inCollection){
+  shown.set(c.id,c);
+  const art=coverHTML(c.vol,c.num,c.pub,c.img), name=`${inCollection?esc(c.vol)+" ":""}#${esc(c.num)}`;
+  const sub=[inCollection&&c.pub?PUBS[c.pub].name:"",when(c.date)].filter(Boolean).join(", ");
+  return `<li class="card" data-id="${esc(c.id)}">${c.url?`<a class="cover ${c.pub}" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(c.vol)} #${esc(c.num)} on Comic Vine">${art}</a>`:`<div class="cover ${c.pub}" aria-hidden="true">${art}</div>`}
+    <h3>${inCollection&&c.volId?`<a href="#series/${esc(c.volId)}">${name}</a>`:name}</h3><p>${c.title?esc(c.title)+"<br>":""}${sub}</p><div class="marks">${marks(c)}</div></li>`;
+}
+let toastTimer, undoFn;
+function toast(msg,undo){
+  const t=$("#toast"); t.firstElementChild.textContent=msg; undoFn=undo; t.lastElementChild.hidden=!undo; t.hidden=false;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true,undo?7000:6000);
+}
+$("#toast button").onclick=()=>{ $("#toast").hidden=true; undoFn?.() };
+
+function setMark(c,k,on){
+  const m=comics[c.id]||{...c,owned:false,want:false,read:false,at:Date.now()};
+  m[k]=on; if(k==="owned"&&on) m.want=false;
+  if(m.owned||m.want||m.read) comics[c.id]=m; else delete comics[c.id];
+}
+function snapshot(){ const s=JSON.stringify(comics), where=shelf(); return ()=>{ if(shelf()!==where) return; comics=JSON.parse(s); save(); tab==="browse"?refreshMarks():drawList() } }
+const refreshMarks=()=>main.querySelectorAll(".card[data-id]").forEach(li=>{ const c=shown.get(li.dataset.id); if(c) li.querySelector(".marks").innerHTML=marks(c) });
+
+main.addEventListener("click",e=>{
+  const b=e.target.closest("[data-m]"); if(!b) return;
+  const li=b.closest(".card"), c=shown.get(li.dataset.id), k=b.dataset.m, on=b.getAttribute("aria-pressed")!=="true", undo=snapshot();
+  setMark(c,k,on); save();
+  if(tab!=="browse" && !comics[c.id]?.[tab]){
+    drawList(); (main.querySelector(".marks button")||$(".tabs [aria-current]")).focus({preventScroll:true});
+    if(storageOK) toast(`${c.vol} #${c.num} ${k==="owned"&&on?"moved to Own":"removed from this list"}`,undo);
+  }else{ li.querySelector(".marks").innerHTML=marks(c); li.querySelector(`[data-m=${k}]`).focus({preventScroll:true}) }
+});
+
+/* ---------- views ---------- */
+let tab="browse", view=0, catalogue=null, catLoad=null, q="", pub="", sort="series";
+function getCatalogue(){ return catLoad ||= source().catalogue().then(c=>catalogue=c).catch(e=>{ catLoad=null; throw e }) }
+const pubSelect=()=>`<select id="pub" aria-label="Publisher"><option value="">Marvel and DC</option><option value="marvel"${pub==="marvel"?" selected":""}>Marvel</option><option value="dc"${pub==="dc"?" selected":""}>DC</option></select>`;
+
+function route(){
+  const h=location.hash.slice(1)||"browse", my=++view; shown.clear();
+  const series=/^series\/([\w-]+)$/.exec(h);
+  tab=["owned","want","read"].includes(h)?h:"browse";
+  document.body.dataset.tab=tab;
+  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  $(".banner")?.remove();
+  if(demo){ const b=document.createElement("div"); b.className="banner"; b.innerHTML='<div class="wrap"><span>You\'re looking at 12 sample series. Connect Comic Vine to load the real ones.</span><button class="btn">Connect Comic Vine</button></div>'; b.querySelector("button").onclick=()=>{ setMode(false); location.hash="browse"; route() }; document.body.prepend(b) }
+  if(tab!=="browse") return collection();
+  if(!demo && !apiKey) return welcome();
+  series?seriesView(series[1],my):browse(my);
+}
+function setMode(d){ demo=d; d?store.set("longbox-demo","1"):store.del("longbox-demo"); catalogue=catLoad=null; loadComics(); counts() }
+
+function welcome(msg=""){
+  main.innerHTML=`<div class="empty"><h2>Connect to Comic Vine</h2>
+    <p>Comic Vine is a free database covering Marvel and DC. It needs a key so it knows who's asking.</p>
+    <ol><li>Sign up or log in at <a href="https://comicvine.gamespot.com/api/" target="_blank" rel="noopener noreferrer">comicvine.gamespot.com/api</a>.</li><li>Copy the API key shown on that page.</li><li>Paste it here.</li></ol>
+    <form><input type="password" aria-label="Comic Vine API key" placeholder="API key" autocomplete="off" required><button class="btn main">Connect</button></form>
+    <p class="${msg?"error":"note"}" role="status">${esc(msg)||"The key is saved in this browser only. It isn't part of the site's code."}</p>
+    <button class="btn" id="try">Look around with sample comics</button></div>`;
+  main.querySelector("form").onsubmit=async e=>{
+    e.preventDefault(); const f=e.target, my=view; apiKey=f.querySelector("input").value.trim(); if(!apiKey) return;
+    const s=main.querySelector("[role=status]"); f.querySelector("button").disabled=true; s.className="note"; s.textContent="Checking the key…";
+    try{ await api("volumes",{limit:1,field_list:"id"}); store.set("longbox-key",apiKey); if(my===view) route() }
+    catch(err){ apiKey=""; if(my===view) welcome(err.message) }
+  };
+  $("#try").onclick=()=>{ setMode(true); route() };
+}
+function failed(err,retry){
+  const d=document.createElement("div"); d.className="empty"; d.innerHTML=`<p class="error">${esc(err.message)}</p><div class="row"><button class="btn main">Try again</button><button class="btn">Change API key</button></div>`;
+  const [a,b]=d.querySelectorAll("button"); a.onclick=retry; b.onclick=forgetKey; return d;
+}
+
+async function browse(my){
+  main.innerHTML=`<div class="row tools"><input type="search" id="q" aria-label="Search series" placeholder="Search series, e.g. Batman" value="${esc(q)}">${pubSelect()}</div><p class="note" id="status" role="status">Loading the full Marvel and DC series list. The first time can take a minute…</p><ul class="grid"></ul><div class="more"></div>`;
+  let timer; $("#q").oninput=e=>{ q=e.target.value; clearTimeout(timer); timer=setTimeout(draw,250) };
+  $("#pub").onchange=e=>{ pub=e.target.value; draw() };
+  const status=$("#status"), grid=main.querySelector(".grid"), more=main.querySelector(".more"); let run=0;
+  try{ await getCatalogue() }catch(err){ if(my===view){ status.remove(); more.before(failed(err,route)) } return }
+  draw();
+
+  function matches(){
+    const n=bare(q), words=n.split(" ").filter(Boolean), first=new Map(FIRST.map((t,i)=>[bare(t),i]));
+    return catalogue.filter(v=>(!pub||v.pub===pub)&&words.every(w=>(v.key??=bare(v.name)).includes(w)))
+      .map(v=>[n?(v.key===n?0:v.key.startsWith(n)?1:2):(first.get(v.key)??999),v])
+      .sort((a,b)=>a[0]-b[0]||(a[1].key<b[1].key?-1:a[1].key>b[1].key?1:0)).map(x=>x[1]);
+  }
+  function draw(){
+    if(!catalogue||my!==view) return; const mine=++run, list=matches(); let n=0;
+    grid.innerHTML=""; status.className="note";
+    status.textContent=list.length?`${list.length.toLocaleString()} series`:"No series match. Try fewer words or check the spelling.";
+    page();
+    async function page(){
+      const part=list.slice(n,n+PAGE); n+=part.length;
+      grid.insertAdjacentHTML("beforeend",part.map(v=>`<li class="card" data-v="${v.id}"><a class="cover ${v.pub}" href="#series/${v.id}" tabindex="-1" aria-hidden="true">${coverHTML(v.name,"",v.pub)}</a><h3><a href="#series/${v.id}">${esc(v.name)}</a></h3><p>${PUBS[v.pub].name}</p></li>`).join(""));
+      more.innerHTML=n<list.length?'<button class="btn">Show more series</button>':"";
+      if(more.firstChild) more.firstChild.onclick=page;
+      if(!part.length) return;
+      if(q&&!demo){ await new Promise(r=>setTimeout(r,500)); if(mine!==run||my!==view) return } // wait for typing to settle
+      let d; try{ d=await source().details(part.map(v=>v.id)) }catch(err){ if(mine===run&&my===view){ status.className="error"; status.textContent=err.message } return }
+      if(mine!==run||my!==view) return;
+      for(const v of part){
+        const x=d[v.id], li=grid.querySelector(`[data-v="${v.id}"]`); if(!x||!li) continue; Object.assign(v,{year:x.year,count:x.count});
+        li.querySelector("p").textContent=[PUBS[v.pub].name,x.year,x.count?`${x.count} issue${x.count===1?"":"s"}`:""].filter(Boolean).join(", ");
+        if(x.img) li.querySelector(".cover").innerHTML=coverHTML(v.name,"",v.pub,x.img);
+      }
+    }
+  }
+}
+
+async function seriesView(id,my){
+  scrollTo(0,0);
+  main.innerHTML='<p><a href="#browse">Back to all series</a></p><p class="note" role="status">Loading…</p>';
+  let vol; try{ vol=(await getCatalogue()).find(v=>v.id===id) }catch(err){ if(my===view){ main.lastChild.remove(); main.append(failed(err,route)) } return }
+  if(my!==view) return;
+  if(!vol){ main.lastChild.textContent="That series isn't in the Marvel or DC list."; return }
+  main.innerHTML=`<p><a href="#browse">Back to all series</a></p><div class="volhead"><div><h2>${esc(vol.name)}</h2><p>${[PUBS[vol.pub].name,vol.year].filter(Boolean).join(", ")}</p></div>
+    <div class="row" id="bulk" hidden><span>Mark all shown:</span><button class="btn" data-b="owned">Own</button><button class="btn" data-b="want">Want</button><button class="btn" data-b="read">Read</button></div></div>
+    <p class="note" role="status">Loading issues…</p><ul class="grid"></ul><div class="more"></div>`;
+  const status=main.querySelector("[role=status]"), grid=main.querySelector(".grid"), more=main.querySelector(".more"); let n=0;
+  $("#bulk").onclick=e=>{ const k=e.target.dataset?.b; if(!k) return; const undo=snapshot(); let changed=0;
+    for(const c of shown.values()){ const m=comics[c.id]; if(m?.[k]||(k==="want"&&m?.owned)) continue; setMark(c,k,true); changed++ }
+    save(); refreshMarks(); if(storageOK) toast(changed?`${changed} issue${changed===1?"":"s"} marked ${ {owned:"Own",want:"Want",read:"Read"}[k] }`:"Nothing to change",changed?undo:null) };
+  load();
+  async function load(){
+    if(more.firstChild) more.firstChild.disabled=true;
+    try{
+      const r=await source().issues(vol,n); if(my!==view) return; n+=r.items.length;
+      grid.insertAdjacentHTML("beforeend",r.items.map(i=>issueCard({...i,vol:vol.name,volId:vol.id,pub:vol.pub})).join(""));
+      status.className="note"; status.textContent=r.total?(n<r.total?`Showing ${n} of ${r.total} issues`:`${r.total} issue${r.total===1?"":"s"}`):"Comic Vine has no issues listed for this series.";
+      $("#bulk").hidden=!n; more.innerHTML=n<r.total&&r.items.length?'<button class="btn">Show more issues</button>':""; if(more.firstChild) more.firstChild.onclick=load;
+    }catch(err){ if(my!==view) return; status.className="error"; status.textContent=err.message; more.innerHTML='<button class="btn">Try again</button>'; more.firstChild.onclick=load }
+  }
+}
+
+let cq="", limit=100;
+const EMPTY={owned:["Nothing in your box yet","Find a series in Browse and press Own on each issue you have."],want:["Your want list is empty","Press Want on any issue you're hunting for. It leaves this list when you mark it as owned."],read:["No comics marked as read","Press Read on anything you've finished, whether you own it or not."]};
+function collection(){
+  limit=100; cq="";
+  main.innerHTML=`<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">By series</option><option value="added">Newest added</option><option value="old">Oldest comic first</option></select></div><p class="note" id="status" role="status"></p><ul class="grid"></ul><div class="more"></div>`;
+  $("#sort").value=sort;
+  $("#cq").oninput=e=>{ cq=e.target.value; drawList() }; $("#pub").onchange=e=>{ pub=e.target.value; drawList() }; $("#sort").onchange=e=>{ sort=e.target.value; drawList() };
+  drawList();
+}
+function drawList(){
+  const all=Object.values(comics).filter(c=>c[tab]), grid=main.querySelector(".grid"), more=main.querySelector(".more"), words=norm(cq).split(" ").filter(Boolean);
+  main.querySelector(".tools").hidden=!all.length; shown.clear();
+  if(!all.length){ $("#status").textContent=""; more.innerHTML=""; grid.innerHTML=""; more.innerHTML=`<div class="empty" style="text-align:left"><h2>${EMPTY[tab][0]}</h2><p>${EMPTY[tab][1]}</p><a class="btn main" style="display:inline-block;text-decoration:none" href="#browse">Browse series</a></div>`; return }
+  const bySeries=(a,b)=>bare(a.vol).localeCompare(bare(b.vol))||a.volId.localeCompare(b.volId)||a.num.localeCompare(b.num,undefined,{numeric:true});
+  const list=all.filter(c=>(!pub||c.pub===pub)&&words.every(w=>norm(`${c.vol} ${c.num} ${c.title}`).includes(w)))
+    .sort(sort==="added"?(a,b)=>b.at-a.at||bySeries(a,b):sort==="old"?(a,b)=>(a.date||"9").localeCompare(b.date||"9")||bySeries(a,b):bySeries);
+  const unread=list.filter(c=>!c.read).length;
+  $("#status").textContent=!list.length?"Nothing in this list matches.":`${list.length} comic${list.length===1?"":"s"}`+(tab==="owned"?(unread?`, ${unread} still to read`:", all read"):"");
+  grid.innerHTML=list.slice(0,limit).map(c=>issueCard(c,true)).join("");
+  more.innerHTML=list.length>limit?'<button class="btn">Show more comics</button>':""; if(more.firstChild) more.firstChild.onclick=()=>{ limit+=100; drawList() };
+}
+
+/* ---------- settings ---------- */
+function forgetKey(){ store.del("longbox-key"); apiKey=""; $("#settings").close(); if(demo) setMode(false); catalogue=catLoad=null; location.hash="browse"; route() }
+$("#openSettings").onclick=()=>{ $("#keyState").textContent=apiKey?"Comic Vine is connected. The series list refreshes itself every week.":"Comic Vine isn't connected yet."; $("#refresh").hidden=$("#forget").hidden=!apiKey; $("#settings").showModal() };
+$("#forget").onclick=forgetKey;
+$("#refresh").onclick=async()=>{ await cache.clear(); catalogue=catLoad=null; $("#settings").close(); route() };
+$("#export").onclick=()=>{
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"longbox",version:1,comics:Object.values(comics)},null,1)],{type:"application/json"}));
+  a.download=`longbox-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+$("#importBtn").onclick=()=>$("#import").click();
+$("#import").onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return; $("#settings").close(); const undo=snapshot();
+  try{ const d=JSON.parse(await f.text()); if(d.app!=="longbox"||!Array.isArray(d.comics)) throw 0; const n=d.comics.filter(addClean).length; save(); route(); if(storageOK) toast(`${n} comic${n===1?"":"s"} restored`,undo) }
+  catch{ toast("That file isn't a Longbox backup. Nothing was changed.") }
+};
+// Keep two open windows of the site in step.
+addEventListener("storage",e=>{ if(e.key===shelf()){ loadComics(); counts(); tab==="browse"?refreshMarks():drawList() } });
+addEventListener("hashchange",route);
+loadComics(); counts(); route();
+</script>
+</body>
+</html>
