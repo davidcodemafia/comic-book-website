@@ -84,6 +84,11 @@ a.cover:hover{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--cyan)}
 .marks [data-m=want][aria-pressed=true]{background:var(--magenta)}
 .marks [data-m=read][aria-pressed=true]{background:var(--yellow);color:#10203a}
 
+.group{margin-bottom:44px}
+.group header{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;border-bottom:3px solid var(--edge);padding-bottom:8px;margin-bottom:18px}
+.group h2{font-size:1.9rem;overflow-wrap:anywhere}
+.group h2 a{text-decoration:none}.group h2 a:hover{text-decoration:underline}
+.group header p{margin:0;color:var(--soft)}
 .volhead{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin:14px 0 22px}
 .volhead h2{font-size:clamp(1.9rem,5vw,3rem)}
 .volhead p{margin:6px 0 0;color:var(--soft)}
@@ -192,7 +197,7 @@ function addClean(c){
   if(!c || !/^[\w-]{1,40}$/.test(String(c.id))) return false;
   if(!(c.owned||c.want||c.read)) return false;
   const t=v=>String(v??"").slice(0,300);
-  comics[c.id]={id:String(c.id),num:t(c.num),title:t(c.title),volId:t(c.volId).replace(/[^\w-]/g,""),vol:t(c.vol),pub:PUBS[c.pub]?c.pub:"",
+  comics[c.id]={id:String(c.id),num:t(c.num),title:t(c.title),volId:t(c.volId).replace(/[^\w-]/g,""),vol:t(c.vol),year:t(c.year),pub:PUBS[c.pub]?c.pub:"",
     date:t(c.date),img:safeUrl(t(c.img)),url:safeUrl(t(c.url)),owned:!!c.owned,want:!!c.want&&!c.owned,read:!!c.read,at:+c.at||Date.now()};
   return true;
 }
@@ -279,12 +284,12 @@ function marks(c){
   const m=comics[c.id]||{}, label=`${c.vol} #${c.num}`;
   return [["owned","Own"],["want","Want"],["read","Read"]].map(([k,t])=>`<button data-m="${k}" aria-pressed="${!!m[k]}" aria-label="${t}: ${esc(label)}"${k==="want"&&m.owned?' disabled title="You own this one"':""}>${t}</button>`).join("");
 }
-function issueCard(c,inCollection){
+function issueCard(c){
   shown.set(c.id,c);
-  const art=coverHTML(c.vol,c.num,c.pub,c.img), name=`${inCollection?esc(c.vol)+" ":""}#${esc(c.num)}`;
-  const sub=[inCollection&&c.pub?PUBS[c.pub].name:"",when(c.date)].filter(Boolean).join(", ");
+  const art=coverHTML(c.vol,c.num,c.pub,c.img);
+  const sub=when(c.date);
   return `<li class="card" data-id="${esc(c.id)}">${c.url?`<a class="cover ${c.pub}" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(c.vol)} #${esc(c.num)} on Comic Vine">${art}</a>`:`<div class="cover ${c.pub}" aria-hidden="true">${art}</div>`}
-    <h3>${inCollection&&c.volId?`<a href="#series/${esc(c.volId)}">${name}</a>`:name}</h3><p>${c.title?esc(c.title)+"<br>":""}${sub}</p><div class="marks">${marks(c)}</div></li>`;
+    <h3>#${esc(c.num)}</h3><p>${c.title?esc(c.title)+"<br>":""}${sub}</p><div class="marks">${marks(c)}</div></li>`;
 }
 let toastTimer, undoFn;
 function toast(msg,undo){
@@ -394,6 +399,7 @@ async function seriesView(id,my){
   let vol; try{ vol=(await getCatalogue()).find(v=>v.id===id) }catch(err){ if(my===view){ main.lastChild.remove(); main.append(failed(err,route)) } return }
   if(my!==view) return;
   if(!vol){ main.lastChild.textContent="That series isn't in the Marvel or DC list."; return }
+  if(!vol.year){ try{ vol.year=(await source().details([vol.id]))[vol.id]?.year }catch{} if(my!==view) return }
   main.innerHTML=`<p><a href="#browse">Back to all series</a></p><div class="volhead"><div><h2>${esc(vol.name)}</h2><p>${[PUBS[vol.pub].name,vol.year].filter(Boolean).join(", ")}</p></div>
     <div class="row" id="bulk" hidden><span>Mark all shown:</span><button class="btn" data-b="owned">Own</button><button class="btn" data-b="want">Want</button><button class="btn" data-b="read">Read</button></div></div>
     <p class="note" role="status">Loading issues…</p><ul class="grid"></ul><div class="more"></div>`;
@@ -406,7 +412,7 @@ async function seriesView(id,my){
     if(more.firstChild) more.firstChild.disabled=true;
     try{
       const r=await source().issues(vol,n); if(my!==view) return; n+=r.items.length;
-      grid.insertAdjacentHTML("beforeend",r.items.map(i=>issueCard({...i,vol:vol.name,volId:vol.id,pub:vol.pub})).join(""));
+      grid.insertAdjacentHTML("beforeend",r.items.map(i=>issueCard({...i,vol:vol.name,volId:vol.id,year:vol.year||"",pub:vol.pub})).join(""));
       status.className="note"; status.textContent=r.total?(n<r.total?`Showing ${n} of ${r.total} issues`:`${r.total} issue${r.total===1?"":"s"}`):"Comic Vine has no issues listed for this series.";
       $("#bulk").hidden=!n; more.innerHTML=n<r.total&&r.items.length?'<button class="btn">Show more issues</button>':""; if(more.firstChild) more.firstChild.onclick=load;
     }catch(err){ if(my!==view) return; status.className="error"; status.textContent=err.message; more.innerHTML='<button class="btn">Try again</button>'; more.firstChild.onclick=load }
@@ -417,21 +423,30 @@ let cq="", limit=100;
 const EMPTY={owned:["Nothing in your box yet","Find a series in Browse and press Own on each issue you have."],want:["Your want list is empty","Press Want on any issue you're hunting for. It leaves this list when you mark it as owned."],read:["No comics marked as read","Press Read on anything you've finished, whether you own it or not."]};
 function collection(){
   limit=100; cq="";
-  main.innerHTML=`<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">By series</option><option value="added">Newest added</option><option value="old">Oldest comic first</option></select></div><p class="note" id="status" role="status"></p><ul class="grid"></ul><div class="more"></div>`;
+  main.innerHTML=`<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">Series A to Z</option><option value="added">Newest added</option><option value="old">Oldest comic first</option></select></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
   $("#sort").value=sort;
   $("#cq").oninput=e=>{ cq=e.target.value; drawList() }; $("#pub").onchange=e=>{ pub=e.target.value; drawList() }; $("#sort").onchange=e=>{ sort=e.target.value; drawList() };
   drawList();
 }
 function drawList(){
-  const all=Object.values(comics).filter(c=>c[tab]), grid=main.querySelector(".grid"), more=main.querySelector(".more"), words=norm(cq).split(" ").filter(Boolean);
+  const all=Object.values(comics).filter(c=>c[tab]), box=main.querySelector(".groups"), more=main.querySelector(".more"), words=norm(cq).split(" ").filter(Boolean);
   main.querySelector(".tools").hidden=!all.length; shown.clear();
-  if(!all.length){ $("#status").textContent=""; more.innerHTML=""; grid.innerHTML=""; more.innerHTML=`<div class="empty" style="text-align:left"><h2>${EMPTY[tab][0]}</h2><p>${EMPTY[tab][1]}</p><a class="btn main" style="display:inline-block;text-decoration:none" href="#browse">Browse series</a></div>`; return }
-  const bySeries=(a,b)=>bare(a.vol).localeCompare(bare(b.vol))||a.volId.localeCompare(b.volId)||a.num.localeCompare(b.num,undefined,{numeric:true});
+  if(!all.length){ $("#status").textContent=""; box.innerHTML=""; more.innerHTML=`<div class="empty" style="text-align:left"><h2>${EMPTY[tab][0]}</h2><p>${EMPTY[tab][1]}</p><a class="btn main" style="display:inline-block;text-decoration:none" href="#browse">Browse series</a></div>`; return }
+  const bySeries=(a,b)=>bare(a.vol).localeCompare(bare(b.vol))||a.year.localeCompare(b.year)||a.volId.localeCompare(b.volId)||a.num.localeCompare(b.num,undefined,{numeric:true});
   const list=all.filter(c=>(!pub||c.pub===pub)&&words.every(w=>norm(`${c.vol} ${c.num} ${c.title}`).includes(w)))
     .sort(sort==="added"?(a,b)=>b.at-a.at||bySeries(a,b):sort==="old"?(a,b)=>(a.date||"9").localeCompare(b.date||"9")||bySeries(a,b):bySeries);
+  // Groups follow the chosen sort: a series sits where its first comic falls.
+  const groups=new Map(), key=c=>c.volId||c.vol;
+  for(const c of list) groups.has(key(c))?groups.get(key(c)).push(c):groups.set(key(c),[c]);
   const unread=list.filter(c=>!c.read).length;
-  $("#status").textContent=!list.length?"Nothing in this list matches.":`${list.length} comic${list.length===1?"":"s"}`+(tab==="owned"?(unread?`, ${unread} still to read`:", all read"):"");
-  grid.innerHTML=list.slice(0,limit).map(c=>issueCard(c,true)).join("");
+  $("#status").textContent=!list.length?"Nothing in this list matches.":`${list.length} comic${list.length===1?"":"s"} in ${groups.size} series`+(tab==="owned"?(unread?`, ${unread} still to read`:", all read"):"");
+  let left=limit, html="";
+  for(const g of groups.values()){
+    if(left<=0) break; const c=g[0], year=g.find(x=>x.year)?.year, name=esc(c.vol);
+    html+=`<section class="group"><header><h2>${c.volId?`<a href="#series/${esc(c.volId)}">${name}</a>`:name}</h2><p>${[c.pub?PUBS[c.pub].name:"",esc(year),`${g.length} comic${g.length===1?"":"s"}`].filter(Boolean).join(", ")}</p></header><ul class="grid">${g.slice(0,left).map(issueCard).join("")}</ul></section>`;
+    left-=g.length;
+  }
+  box.innerHTML=html;
   more.innerHTML=list.length>limit?'<button class="btn">Show more comics</button>':""; if(more.firstChild) more.firstChild.onclick=()=>{ limit+=100; drawList() };
 }
 
