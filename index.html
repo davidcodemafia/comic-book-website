@@ -169,6 +169,8 @@ dialog section p{margin:0 0 12px;color:var(--soft)}
 <script>
 "use strict";
 const API = "https://comicvine.gamespot.com/api/";
+// Shared connection (api/comics.js) for visitors without their own key. Empty means everyone needs a key.
+const SHARED = location.hostname.endsWith(".vercel.app") ? "/api/comics" : "";
 const PUBS = { marvel:{id:31,name:"Marvel",check:/marvel/i}, dc:{id:10,name:"DC",check:/\bdc\b/i} };
 const PAGE = 40, DAY = 864e5;
 // Well-known series shown first when the search box is empty.
@@ -290,7 +292,34 @@ const sample = {
   async details(ids){ return Object.fromEntries(ids.map(id=>[id,{count:12}])) },
   async issues(vol){ return {total:12,items:Array.from({length:12},(_,i)=>({id:vol.id+"-"+(i+1),num:String(i+1),title:"",date:"",img:"",url:""}))} }
 };
-const source = () => demo ? sample : live;
+async function ask(params){
+  let r; try{ r=await fetch(SHARED+"?"+new URLSearchParams(params)) }catch{ throw new Error("Couldn't reach the comic service. Check you're online and try again.") }
+  const d=await r.json().catch(()=>null);
+  if(!r.ok||!d) throw new Error(d?.error||"The comic service isn't working right now. Try again later.");
+  return d;
+}
+const shared = {
+  async catalogue(){
+    return (await Promise.all(Object.keys(PUBS).map(async pub=>{
+      let list=await cache.get("cat-"+pub,7*DAY);
+      if(!list){ list=await ask({get:"series",publisher:pub}); await cache.set("cat-"+pub,list) }
+      return list.map(([id,name])=>({id:String(id),name,pub}));
+    }))).flat();
+  },
+  async details(ids){
+    const out={}, need=[];
+    for(const id of ids){ const c=await cache.get("vol-"+id,30*DAY); c?out[id]=c:need.push(id) }
+    if(need.length) for(const [id,x] of Object.entries(await ask({get:"details",ids:need.sort((a,b)=>a-b).join(",")}))){ out[id]=x; cache.set("vol-"+id,x) }
+    return out;
+  },
+  async issues(vol,offset){
+    const k=`iss-${vol.id}-${offset}`; let r=await cache.get(k,2*DAY);
+    if(!r){ r=await ask({get:"issues",series:vol.id,offset}); r.items.forEach(i=>i.url=safeUrl(i.url)); cache.set(k,r) }
+    return r;
+  }
+};
+// Someone with their own key uses it, which leaves the shared limit for everyone else.
+const source = () => demo ? sample : apiKey || !SHARED ? live : shared;
 
 /* ---------- pieces ---------- */
 const coverHTML=(name,num,pub,img)=>`<b>${esc(name)}</b>${num?`<i>#${esc(num)}</i>`:""}${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}`;
@@ -354,7 +383,7 @@ function route(){
   $(".banner")?.remove();
   if(demo){ const b=document.createElement("div"); b.className="banner"; b.innerHTML='<div class="wrap"><span>You\'re looking at 12 sample series. Connect Comic Vine to load the real ones.</span><button class="btn">Connect Comic Vine</button></div>'; b.querySelector("button").onclick=()=>{ setMode(false); location.hash="browse"; route() }; document.body.prepend(b) }
   if(tab!=="browse") return collection();
-  if(!demo && !apiKey) return welcome();
+  if(!demo && !apiKey && !SHARED) return welcome();
   series?seriesView(series[1],my):browse(my);
 }
 function setMode(d){ demo=d; d?store.set("longbox-demo","1"):store.del("longbox-demo"); catalogue=catLoad=null; loadComics(); counts() }
@@ -370,14 +399,14 @@ function welcome(msg=""){
     e.preventDefault(); const f=e.target, my=view, typed=f.querySelector("input").value, found=/[a-f0-9]{40}/i.exec(typed.replace(/\s+/g,"")), s=main.querySelector("[role=status]"); 
     if(!found){ s.className="error"; s.textContent=`That isn't a complete key. Comic Vine keys are 40 characters, using only 0 to 9 and a to f. You pasted ${typed.trim().length} characters.`; return }
     apiKey=found[0]; f.querySelector("button").disabled=true; s.className="note"; s.textContent="Checking the key…";
-    try{ await api("volumes",{limit:1,field_list:"id"}); store.set("longbox-key",apiKey); if(my===view) route() }
+    try{ await api("volumes",{limit:1,field_list:"id"}); store.set("longbox-key",apiKey); catalogue=catLoad=null; if(my===view) route() }
     catch(err){ apiKey=""; if(my===view) welcome(err.message) }
   };
   $("#try").onclick=()=>{ setMode(true); route() };
 }
 function failed(err,retry){
-  const d=document.createElement("div"); d.className="empty"; d.innerHTML=`<p class="error">${esc(err.message)}</p><div class="row"><button class="btn main">Try again</button><button class="btn">Change API key</button></div>`;
-  const [a,b]=d.querySelectorAll("button"); a.onclick=retry; b.onclick=forgetKey; return d;
+  const d=document.createElement("div"); d.className="empty"; d.innerHTML=`<p class="error">${esc(err.message)}</p><div class="row"><button class="btn main">Try again</button><button class="btn">${apiKey||!SHARED?"Change API key":"Use my own key"}</button></div>`;
+  const [a,b]=d.querySelectorAll("button"); a.onclick=retry; b.onclick=apiKey||!SHARED?forgetKey:()=>{ view++; welcome() }; return d;
 }
 
 async function browse(my){
@@ -476,7 +505,7 @@ function drawList(){
 
 /* ---------- settings ---------- */
 function forgetKey(){ store.del("longbox-key"); apiKey=""; $("#settings").close(); if(demo) setMode(false); catalogue=catLoad=null; location.hash="browse"; route() }
-$("#openSettings").onclick=()=>{ $("#keyState").textContent=apiKey?"Comic Vine is connected. The series list refreshes itself every week.":"Comic Vine isn't connected yet."; $("#refresh").hidden=$("#forget").hidden=!apiKey; $("#settings").showModal() };
+$("#openSettings").onclick=()=>{ $("#keyState").textContent=apiKey?"Connected with your own Comic Vine key. The series list refreshes itself every week.":SHARED?"Comics load through this site's shared connection, so you don't need a key.":"Comic Vine isn't connected yet."; $("#refresh").hidden=!apiKey&&!SHARED; $("#forget").hidden=!apiKey; $("#settings").showModal() };
 $("#forget").onclick=forgetKey;
 $("#refresh").onclick=async()=>{ await cache.clear(); catalogue=catLoad=null; $("#settings").close(); route() };
 $("#export").onclick=()=>{
