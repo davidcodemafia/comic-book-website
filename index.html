@@ -191,7 +191,7 @@ const API = "https://comicvine.gamespot.com/api/";
 const SHARED = location.hostname.endsWith(".vercel.app") ? "/api/comics"
   : location.hostname.endsWith(".github.io") ? "https://comic-book-website-olive.vercel.app/api/comics" : "";
 // Accounts and friends (accounts.js and api/account.js). Needs a database connected on the host.
-const ACCOUNTS = false;
+const ACCOUNTS = true;
 const PUBS = { marvel:{id:31,name:"Marvel",check:/marvel/i}, dc:{id:10,name:"DC",check:/\bdc\b/i} };
 const PAGE = 40, DAY = 864e5;
 // Well-known series shown first when the search box is empty.
