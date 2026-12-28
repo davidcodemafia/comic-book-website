@@ -98,11 +98,12 @@ function signInPage(mode, msg = "") {
   const T = { login: ["Sign in", "Sign in"], signup: ["Create an account", "Create account"], reset: ["Reset your password", "Set new password"] }[mode];
   main.innerHTML = `<div class="empty"><h2>${T[0]}</h2>
     <p>${mode === "reset" ? "Use the recovery code you were given when you created your account." : "Save your collection to your account, use it on any device, and share it with friends."}</p>
-    <form class="stack"><label>Username<input name="name" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores"></label>
+    <form class="stack"><label>Username<input name="name" type="text" ${mode === "signup" ? 'aria-describedby="nameWarn"' : ""} autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" title="Letters, numbers and underscores"></label>
+    ${mode === "signup" ? '<p class="warn" id="nameWarn"><b>Don\'t use your real name.</b> Pick a made-up username, because other people can see it.</p>' : ""}
     ${mode === "reset" ? '<label>Recovery code<input name="code" type="text" autocomplete="off" spellcheck="false" required></label>' : ""}
     <label>${mode === "reset" ? "New password" : "Password"}<input name="password" type="password" autocomplete="${mode === "login" ? "current-password" : "new-password"}" required ${mode === "login" ? "" : 'minlength="8"'} maxlength="200"></label>
     ${mode === "login" ? "" : '<p class="note">At least 8 characters. Don\'t reuse one from another site.</p>'}
-    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists and your ratings.</p>' : ""}
+    ${mode === "signup" ? '<p class="note">Friends you accept can see your Own, Want and Read lists and your ratings.</p>' : ""}
     <button class="btn main">${T[1]}</button></form>
     <p class="error" role="alert">${esc(msg)}</p>
     <div class="row">${mode !== "login" ? '<button class="btn" data-go="login">Sign in instead</button>' : '<button class="btn" data-go="signup">Create an account</button><button class="btn" data-go="reset">Forgot password</button>'}</div></div>`;

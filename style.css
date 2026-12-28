@@ -114,6 +114,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .people b{font-size:1.15rem;overflow-wrap:anywhere}
 .stack{flex-direction:column;align-items:stretch}.stack label{display:grid;gap:4px}.stack .btn{align-self:flex-start}.empty .stack input{flex:none}
 .stack .note{margin:0}
+.stack .warn{margin:0;background:var(--yellow);border:3px solid var(--ink);padding:8px 12px}
 .code{font:700 1.35rem/1.4 ui-monospace,Consolas,monospace;background:var(--well);border:3px dashed var(--ink);padding:10px 14px;overflow-wrap:anywhere;user-select:all}
 details{margin-top:18px;max-width:620px}summary{cursor:pointer}
 .why{font-size:.95rem!important;color:var(--ink)!important}
