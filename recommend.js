@@ -91,7 +91,7 @@ const section = (title, inner) => `<section class="group"><header><h2>${title}</
 
 hooks.recommend = async (box, my) => {
   const alive = () => my === view && box.isConnected, groups = mine(), has = Object.values(comics).filter(c => c.owned || c.read).length;
-  if (demo || !groups.size) return;
+  if (!groups.size) return;
   const parts = [["Finish your runs", runs], ["You might like", picks], ["Your friends own", fromFriends]].map(([title, find], i) => { const el = document.createElement("div"); box.append(el); if (i < 2) el.innerHTML = section(title, '<p class="note" role="status">Looking…</p>'); return { title, find, el }; });
   const lists = {};
   await Promise.all(parts.map(async ({ title, find, el }, i) => {

@@ -18,7 +18,7 @@ async function comicVine(path, params) {
     });
     d = await r.json().catch(() => null);
   } catch { throw fail(504, "Comic Vine isn't answering right now. Try again in a few minutes."); }
-  if (r.status === 420 || r.status === 429 || d?.status_code === 107) throw fail(429, "The shared connection has reached Comic Vine's hourly limit. Try again later, or use your own key.");
+  if (r.status === 420 || r.status === 429 || d?.status_code === 107) throw fail(429, "The shared connection has reached Comic Vine's hourly limit. Try again later.");
   if (r.status === 401 || d?.status_code === 100) throw fail(500, "Comic Vine didn't accept the site's shared key.");
   if (!r.ok || d?.status_code !== 1) throw fail(502, `Comic Vine returned an error (${r.status}).`);
   return d;

@@ -22,7 +22,7 @@ async function call(action, data = {}) {
 /* ---------- syncing ---------- */
 function start() { pending = new Set(); try { pending = new Set(JSON.parse(store.get(pendKey())) || []); } catch {} seen = snap(); loaded = false; loading = null; }
 hooks.saved = () => {
-  if (!account || demo) return;
+  if (!account) return;
   const now = snap();
   for (const [id, v] of now) if (seen.get(id) !== v) pending.add(id);
   for (const id of seen.keys()) if (!now.has(id)) pending.add(id);
@@ -30,7 +30,7 @@ hooks.saved = () => {
   clearTimeout(timer); timer = setTimeout(flush, 900);
 };
 async function flush() {
-  if (!account || demo || !loaded || busy || !pending.size) return !pending.size;
+  if (!account || !loaded || busy || !pending.size) return !pending.size;
   busy = true; const who = account;
   try {
     while (pending.size && account === who) {
@@ -56,7 +56,7 @@ function load() {
     const [cloud, f] = await Promise.all([pull(), call("friends")]);
     if (account !== who) return;
     Object.assign(people, f); friendsAt = Date.now(); badge();
-    if (!demo) {
+    {
       for (const id of pending) comics[id] ? cloud[id] = comics[id] : delete cloud[id]; // changes not sent yet win
       comics = cloud; seen = snap(); store.set(shelf(), JSON.stringify(comics)); counts();
       tab === "browse" ? refreshMarks() : drawList(); if (onPage("stats")) route();
@@ -69,7 +69,7 @@ function badge() { const n = people.incoming.length, b = $("#friendsBtn"); b.tex
 /* ---------- signing in and out ---------- */
 async function enter(d) {
   account = { name: d.name, token: d.token }; store.set("longbox-account", JSON.stringify(account));
-  if (demo) setMode(false); else { loadComics(); counts(); }
+  loadComics(); counts();
   start(); newCode = d.recovery || ""; badge(); route();
   await load();
   let guest = []; try { guest = Object.values(JSON.parse(store.get("longbox-comics")) || {}).map(cleanComic).filter(Boolean); } catch {}
@@ -102,7 +102,7 @@ function signInPage(mode, msg = "") {
     ${mode === "reset" ? '<label>Recovery code<input name="code" type="text" autocomplete="off" spellcheck="false" required></label>' : ""}
     <label>${mode === "reset" ? "New password" : "Password"}<input name="password" type="password" autocomplete="${mode === "login" ? "current-password" : "new-password"}" required ${mode === "login" ? "" : 'minlength="8"'} maxlength="200"></label>
     ${mode === "login" ? "" : '<p class="note">At least 8 characters. Don\'t reuse one from another site.</p>'}
-    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists.</p>' : ""}
+    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists. <a href="privacy.html">How your details are used</a></p>' : ""}
     <button class="btn main">${T[1]}</button></form>
     <p class="error" role="alert">${esc(msg)}</p>
     <div class="row">${mode !== "login" ? '<button class="btn" data-go="login">Sign in instead</button>' : '<button class="btn" data-go="signup">Create an account</button><button class="btn" data-go="reset">Forgot password</button>'}</div></div>`;

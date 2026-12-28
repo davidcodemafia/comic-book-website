@@ -184,12 +184,13 @@ module.exports = async (req, res) => {
     const isOpen = Object.hasOwn(open, b.do), run = isOpen ? open[b.do] : Object.hasOwn(signedIn, b.do) ? signedIn[b.do] : null;
     if (!run) throw fail(400, "Unknown request.");
     await setup();
-    const ctx = { ip: sha("ip" + (req.headers["x-real-ip"] || "local")).slice(0, 32) };
+    // Keyed with a secret, so a stored address can't be worked out from the database alone.
+    const ctx = { ip: crypto.createHmac("sha256", process.env.DATABASE_URL || process.env.POSTGRES_URL).update(String(req.headers["x-real-ip"] || "local")).digest("hex").slice(0, 32) };
     if (!isOpen) {
       const m = /^Bearer ([\w-]{43})$/.exec(req.headers.authorization || ""); ctx.token = m && sha(m[1]);
       ctx.me = m && (await sql(`select u.id, u.name from sessions s join users u on u.id=s.user_id where s.token=$1 and s.expires > now()`, [ctx.token]))[0];
       if (!ctx.me) throw fail(401, "You've been signed out. Sign in again.");
-    } else if (Math.random() < 0.05) { await sql(`delete from attempts where at < now() - interval '1 day'`); await sql(`delete from sessions where expires < now()`); }
+    } else { await sql(`delete from attempts where at < now() - interval '1 day'`); await sql(`delete from sessions where expires < now()`); }
     send(200, await run(b, ctx));
   } catch (e) {
     if (!e.status) console.error("account error:", e.code || "", e.message);
