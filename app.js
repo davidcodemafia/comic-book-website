@@ -154,6 +154,26 @@ main.addEventListener("click",e=>{
   }
 });
 
+/* ---------- places to buy ---------- */
+const SHOPS=[
+  ["eBay UK","Buy It Now, cheapest first including postage","https://www.ebay.co.uk/sch/259104/i.html?_sop=15&LH_BIN=1&LH_PrefLoc=1&_nkw=",q=>q+["facsimile","reprint","homage","magnet","dollar","bundle","lot","set","tpb","trade"].filter(w=>!norm(q).split(" ").includes(w)).map(w=>" -"+w).join("")],
+  ["Comicish","UK back issues","https://comicish.co.uk/search?type=product&q="],
+  ["The Unreality Store","UK back issues","https://theunrealitystore.co.uk/search?type=product&q="],
+  ["ComicRox","New comics and back issues","https://comicrox.co.uk/search?type=product&q="],
+  ["Forbidden Planet","New comics and collections","https://forbiddenplanet.com/catalog/?q="],
+  ["Amazon UK","Mostly collections and newer comics","https://www.amazon.co.uk/s?k=",q=>q+" comic"]
+];
+const findButton=()=>'<button class="btn find" data-find>Find it cheap</button>';
+main.addEventListener("click",e=>{
+  const b=e.target.closest("[data-find]"); if(!b) return;
+  const c=shown.get(b.closest(".card").dataset.id), q=`${c.vol.replace(/^the /i,"").replace(/["()]/g," ")} ${c.num}`.replace(/\s+/g," ").trim();
+  $("#findTitle").textContent=`${c.vol} #${c.num}`;
+  $("#findCheck").textContent=["Check before you buy:",when(c.date)&&`this issue is from ${when(c.date)}`,c.year&&`${when(c.date)?"in":"it's from"} the series that began in ${c.year}`].filter(Boolean).join(" ")+(when(c.date)||c.year?".":" make sure it's the right series and issue.");
+  $("#shops").innerHTML=SHOPS.map(([name,what,url,make])=>`<li><a class="btn" href="${esc(url+encodeURIComponent(make?make(q):q))}" target="_blank" rel="noopener noreferrer">${name}</a><span>${what}</span></li>`).join("");
+  $("#find").showModal();
+});
+$("#findClose").onclick=()=>$("#find").close();
+
 /* ---------- ratings and notes ---------- */
 let rating=null; // the comic being rated
 main.addEventListener("click",e=>{
@@ -305,7 +325,7 @@ function drawList(){
   const groups=grouped(list);
   const unread=list.filter(c=>!c.read).length;
   $("#status").textContent=!list.length?"Nothing in this list matches.":`${list.length} comic${list.length===1?"":"s"} in ${groups.size} series`+(tab==="owned"?(unread?`, ${unread} still to read`:", all read"):"");
-  box.innerHTML=groupsHTML(groups,limit);
+  box.innerHTML=groupsHTML(groups,limit,tab==="want"?findButton:null);
   more.innerHTML=list.length>limit?'<button class="btn">Show more comics</button>':""; if(more.firstChild) more.firstChild.onclick=()=>{ limit+=100; drawList() };
 }
 

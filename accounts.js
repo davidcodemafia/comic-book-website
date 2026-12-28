@@ -169,7 +169,7 @@ async function friendPage(name, my) {
     if (!f) { $("#status").textContent = ""; box.innerHTML = statsHTML(all, "", said); return; }
     const g = grouped(sortComics(all.filter(f), now === "top" ? "top" : "series")), n = all.filter(f).length;
     $("#status").textContent = n ? `${plural(n, "comic")} in ${g.size} series. The buttons under each comic change your own lists.` : "No comics here.";
-    box.innerHTML = groupsHTML(g, max, said);
+    box.innerHTML = groupsHTML(g, max, now === "want" ? c => said(c) + findButton() : said);
     if (n > max) { more.innerHTML = '<button class="btn">Show more comics</button>'; more.firstChild.onclick = () => { max += 100; draw(); }; }
   }
   bar.onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; now = b.dataset.v; max = 100; draw(); bar.querySelector(`[data-v=${now}]`).focus(); };

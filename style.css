@@ -92,6 +92,10 @@ textarea{display:block;width:100%;margin-top:4px;font:inherit;color:inherit;back
 .check{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.check input{width:22px;height:22px;accent-color:var(--blue)}
 #rate .notebox{display:block;margin-bottom:8px}#rate .note{margin-bottom:12px}
 
+.find{width:100%;background:var(--yellow);margin-bottom:8px;padding:6px 4px}.find:hover{background:#fff}
+#find p{margin:0 0 14px}#shops{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+#shops li{display:grid;grid-template-columns:minmax(0,190px) 1fr;gap:12px;align-items:center;font-size:.95rem;line-height:1.3}#shops .btn{justify-content:center;white-space:normal;text-align:center}
+
 /* Caption boxes, like a narrator's */
 .group{margin-bottom:50px}
 .group header{display:flex;align-items:stretch;flex-wrap:wrap;margin-bottom:18px}
