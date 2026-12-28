@@ -83,7 +83,7 @@ async function enter(d) {
   if (onPage("friends")) route();
 }
 function leave() {
-  if (!account) return; clearTimeout(timer); clearTimeout(retry); store.del(shelf()); store.del(pendKey()); store.del("longbox-account");
+  if (!account) return; clearTimeout(timer); clearTimeout(retry); store.del(shelf()); store.del("longbox-profile-" + account.name.toLowerCase()); store.del(pendKey()); store.del("longbox-account");
   account = null; pending.clear(); loaded = false; loading = null; newCode = ""; Object.assign(people, { friends: [], incoming: [], outgoing: [] });
   loadComics(); counts(); badge(); route();
 }
@@ -91,6 +91,7 @@ function leave() {
 /* ---------- pages ---------- */
 hooks.page = (h, my) => {
   if (h === "friends") return account ? friendsPage(my) : signInPage("login");
+  if (h === "me") return account ? myPage(my) : signInPage("login");
   const m = /^friend\/([A-Za-z0-9_]{3,20})$/.exec(h);
   if (m) { if (account) friendPage(m[1], my); else signInPage("login"); return; }
   return false;
@@ -121,6 +122,7 @@ function friendsPage(my) {
   const { friends, incoming, outgoing } = people, sec = (t, l) => l.length ? `<section class="group"><header><h2>${t}</h2></header><ul class="people">${l.join("")}</ul></section>` : "";
   main.innerHTML = `${newCode ? `<div class="empty"><h2>Save your recovery code</h2><p>If you forget your password, this is the only way back into your account. It won't be shown again.</p><p class="code">${esc(newCode)}</p><div class="row"><button class="btn" id="copyCode">Copy</button><button class="btn main" id="gotCode">I've saved it</button></div></div>` : ""}
     <p class="note" role="status">Signed in as <b>${esc(account.name)}</b>. ${trouble ? `<span class="error">${esc(trouble)}</span>` : pending.size && loaded ? "Saving your latest changes…" : loaded ? "Your collection is saved to your account." : "Loading your account…"}</p>
+    <p><a class="btn main" href="#me">My profile</a></p>
     <form class="row tools" id="add"><input type="search" name="name" aria-label="Friend's username" placeholder="Friend's username" autocapitalize="none" autocomplete="off" required minlength="3" maxlength="20"><button class="btn main">Add friend</button></form>
     ${sec("Friend requests", incoming.map(n => person(n, [["accept", "Accept", "main"], ["remove", "Decline"]])))}
     ${sec("Your friends", friends.map(n => person(n, [["open", "See collection", "main"], ["remove", "Remove"]], true)))}
@@ -155,7 +157,7 @@ function friendsPage(my) {
 async function friendPage(name, my) {
   scrollTo(0, 0);
   main.innerHTML = '<p><a href="#friends">Back to friends</a></p><p class="note" role="status">Loading their collection…</p>';
-  let theirs; try { [theirs] = await Promise.all([pull(name), loaded ? 0 : load()]); }
+  let theirs, about; try { [theirs, about] = await Promise.all([pull(name), call("profile", { name }), loaded ? 0 : load()]); }
   catch (e) { if (my === view) { main.lastChild.className = "error"; main.lastChild.textContent = e.message; } return; }
   if (my !== view) return;
   const all = Object.values(theirs), shownName = people.friends.find(n => n.toLowerCase() === name.toLowerCase()) || name;
@@ -163,7 +165,8 @@ async function friendPage(name, my) {
     ["both", "You both own", c => c.owned && comics[c.id]?.owned], ["forme", "They have, you want", c => c.owned && comics[c.id]?.want], ["forthem", "You have, they want", c => c.want && comics[c.id]?.owned]];
   const said = c => c.rating || c.note ? `<p class="theirs"><b>${esc(shownName)}:</b> ${c.rating ? `<span class="stars" role="img" aria-label="${c.rating} out of 5">${stars(c.rating)}</span>` : ""}${c.note ? `<br>“${esc(c.note)}”` : ""}</p>` : "";
   let now = "owned", max = 100;
-  main.innerHTML = `<p><a href="#friends">Back to friends</a></p><div class="volhead"><h2>${esc(shownName)}</h2></div><div class="row tools views" role="group" aria-label="Show"></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
+  main.innerHTML = `<p class="back"><a class="btn" href="#friends">Back to friends</a></p>${P.topHTML(shownName, P.clean(about.profile), all, about.since, false)}<div class="sheet"><div class="row tools views" role="group" aria-label="Show"></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div></div>`;
+  P.wall(all);
   const bar = main.querySelector(".views"), box = main.querySelector(".groups"), more = main.querySelector(".more");
   function draw() {
     bar.innerHTML = V.map(([k, t, f]) => `<button class="btn" data-v="${k}" aria-pressed="${k === now}">${t}${f ? ` (${all.filter(f).length})` : ""}</button>`).join("");
@@ -191,10 +194,26 @@ let retry;
 function reconnect() { if (!account) return; if (loaded) flush(); else load().then(() => { if (onPage("friends")) route(); }).catch(() => {}); }
 addEventListener("online", reconnect);
 
+/* ---------- my profile ---------- */
+const P = hooks.profile, meKey = () => "longbox-profile-" + account.name.toLowerCase();
+async function myPage(my) {
+  let me = null; try { me = JSON.parse(store.get(meKey())); } catch {}
+  const draw = () => {
+    const list = Object.values(comics), p = P.clean(me?.profile); P.wall(list);
+    main.innerHTML = `<p class="back"><a class="btn" href="#friends">Friends and account</a></p>${P.topHTML(account.name, p, list, me?.since, true)}`;
+    $("#editProfile").onclick = () => P.edit(account.name, p, list, async next => { me = await call("saveprofile", { profile: next }); store.set(meKey(), JSON.stringify(me)); if (my === view) draw(); toast("Profile saved"); });
+  };
+  const had = me && loaded; if (had) draw(); else main.innerHTML = '<p class="note" role="status">Loading your profile…</p>';
+  try {
+    const [now] = await Promise.all([call("profile"), loaded ? 0 : load()]); if (my !== view) return;
+    const same = had && JSON.stringify(now) === JSON.stringify(me); me = now; store.set(meKey(), JSON.stringify(me)); if (!same && !$("#profile").open) draw();
+  } catch { if (my === view && !had) draw(); } // no signal: show what's saved
+}
+
 /* ---------- go ---------- */
 badge();
 if (account) { start(); load().catch(() => {}); }
-if (onPage("friend")) route();
+if (onPage("friend") || onPage("me")) route();
 document.addEventListener("visibilitychange", () => {
   if (!account) return;
   if (document.hidden) { clearTimeout(timer); flush(); }

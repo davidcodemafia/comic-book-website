@@ -28,6 +28,7 @@ const sql = (q, p) => db().query(q, p).then(r => r.rows);
 const setup = () => ready ||= tx(async q => {
   await q("select pg_advisory_xact_lock(7201)");
   await q(`create table if not exists users(id uuid primary key default gen_random_uuid(), name text not null, name_key text not null unique, pass text not null, recovery text not null, created timestamptz not null default now())`);
+  await q(`alter table users add column if not exists profile jsonb not null default '{}'`);
   await q(`create table if not exists sessions(token text primary key, user_id uuid not null references users on delete cascade, expires timestamptz not null)`);
   await q(`create table if not exists comics(user_id uuid not null references users on delete cascade, id text not null, data jsonb not null, primary key(user_id, id))`);
   await q(`create table if not exists friends(a uuid not null references users on delete cascade, b uuid not null references users on delete cascade, sender uuid not null, ok boolean not null default false, primary key(a, b), check(a < b))`);
@@ -76,6 +77,17 @@ function comic(c) {
 const find = async name => (await sql(`select id, name from users where name_key=$1`, [username(name).toLowerCase()]))[0];
 const pair = (x, y) => x < y ? [x, y] : [y, x];
 
+async function friendOf(me, name) {
+  const u = await find(name), ok = u && (await sql(`select 1 from friends where a=$1 and b=$2 and ok`, pair(me.id, u.id))).length;
+  if (!ok) throw fail(403, "You can only see the collections of people you're friends with.");
+  return u.id;
+}
+function profile(p) {
+  const t = v => typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40).toWellFormed() : "", photo = typeof p?.photo === "string" ? p.photo : "";
+  if (photo && (photo.length > 150000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo))) throw fail(400, "That picture can't be used. Try another one.");
+  return { photo, hero: t(p?.hero), villain: t(p?.villain), favs: (Array.isArray(p?.favs) ? p.favs : []).map(String).filter(i => /^\d{1,12}$/.test(i)).slice(0, 5) };
+}
+
 /* ---------- actions ---------- */
 const open = {
   async signup(b, ctx) {
@@ -122,15 +134,21 @@ const signedIn = {
   async list(b, { me }) {
     let owner = me.id;
     if (b.name !== undefined) {
-      const u = await find(b.name), ok = u && (await sql(`select 1 from friends where a=$1 and b=$2 and ok`, pair(me.id, u.id))).length;
-      if (!ok) throw fail(403, "You can only see the collections of people you're friends with.");
-      owner = u.id;
+      owner = await friendOf(me, b.name);
     }
     const after = /^\d{1,12}$/.test(b.after || "") ? b.after : "";
     const rows = await sql(`select id, data from comics where user_id=$1 and id collate "C" > $2 order by id collate "C" limit $3`, [owner, after, PAGE]);
     // Friends see ratings, but a note only if its owner chose to share it.
     const seen = owner === me.id ? c => c : ({ share, ...c }) => ({ ...c, note: share ? c.note : "" });
     return { comics: rows.map(r => seen(r.data)), next: rows.length === PAGE ? rows.at(-1).id : null };
+  },
+  async profile(b, { me }) {
+    const [u] = await sql(`select profile, created as since from users where id=$1`, [b.name === undefined ? me.id : await friendOf(me, b.name)]);
+    return u;
+  },
+  async saveprofile(b, { me }) {
+    const [u] = await sql(`update users set profile=$2 where id=$1 returning profile, created as since`, [me.id, JSON.stringify(profile(b.profile))]);
+    return u;
   },
   async sync(b, { me }) {
     if (!Array.isArray(b.changed) || !Array.isArray(b.removed) || b.changed.length + b.removed.length > 500) throw fail(400, "Bad update.");

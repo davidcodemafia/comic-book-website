@@ -201,15 +201,15 @@ function getCatalogue(){ return catLoad ||= shared.catalogue().then(c=>catalogue
 const pubSelect=()=>`<select id="pub" aria-label="Publisher"><option value="">Marvel and DC</option><option value="marvel"${pub==="marvel"?" selected":""}>Marvel</option><option value="dc"${pub==="dc"?" selected":""}>DC</option></select>`;
 
 function route(){
-  const h=location.hash.slice(1)||"browse", my=++view; shown.clear();
+  const h=location.hash.slice(1)||"browse", my=++view; shown.clear(); hooks.profile?.clearWall();
   const series=/^series\/([\w-]+)$/.exec(h);
   tab=["owned","want","read"].includes(h)?h:"browse";
   document.body.dataset.tab=tab;
-  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab&&!/^(stats|shop|friend)/.test(h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab&&!/^(stats|shop|friend|me$)/.test(h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   document.querySelectorAll(".top a").forEach(a=>a.hash.slice(1)===h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(h==="stats") return statsPage();
   if(h==="shop") return shopPage();
-  if(h==="friends"||h.startsWith("friend/")){ if(hooks.page?.(h,my)===false||!hooks.page) main.innerHTML='<p class="note">Loading…</p>'; return }
+  if(h==="friends"||h==="me"||h.startsWith("friend/")){ if(hooks.page?.(h,my)===false||!hooks.page) main.innerHTML='<p class="note">Loading…</p>'; return }
   if(tab!=="browse") return collection();
   series?seriesView(series[1],my):browse(my);
 }

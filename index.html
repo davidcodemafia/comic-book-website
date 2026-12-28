@@ -53,6 +53,20 @@
   <ul id="shops"></ul>
   <button class="btn main" id="findClose">Done</button>
 </dialog>
+<dialog id="profile" aria-labelledby="profileTitle">
+  <h2 id="profileTitle">Edit profile</h2>
+  <form id="profileForm">
+    <div class="photo"><div id="photoNow"></div><div class="row"><button type="button" class="btn" id="photoPick">Choose picture</button><button type="button" class="btn" id="photoGone">Remove picture</button></div><input type="file" name="file" accept="image/*" hidden></div>
+    <p class="note">Only you and friends you accept can see your profile.</p>
+    <label>Favourite hero<input type="text" name="hero" maxlength="40" autocomplete="off"></label>
+    <label>Favourite villain<input type="text" name="villain" maxlength="40" autocomplete="off"></label>
+    <label>Favourite comics, up to 5<input type="search" name="find" autocomplete="off"></label>
+    <ul id="favFound" class="picks"></ul>
+    <ul id="favNow" class="picks"></ul>
+    <p class="error" id="profileError" role="alert"></p>
+    <div class="row"><button class="btn main">Save</button><button type="button" class="btn" id="profileCancel">Cancel</button></div>
+  </form>
+</dialog>
 <dialog id="settings" aria-labelledby="setTitle">
   <h2 id="setTitle">Settings</h2>
   <section>
@@ -74,6 +88,7 @@
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
 
 <script src="app.js"></script>
+<script src="profile.js"></script>
 <script src="accounts.js"></script>
 <script src="recommend.js"></script>
 </body>
