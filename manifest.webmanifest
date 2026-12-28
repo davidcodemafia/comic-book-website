@@ -1,0 +1,51 @@
+{
+  "name": "Comic Stash",
+  "short_name": "Comic Stash",
+  "description": "Track the comics you own, want and have read.",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "background_color": "#ffdf1b",
+  "theme_color": "#ffc400",
+  "icons": [
+    {
+      "src": "icons/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Shopping mode",
+      "url": "./#shop",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "My comics",
+      "url": "./#owned",
+      "icons": [
+        {
+          "src": "icons/192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

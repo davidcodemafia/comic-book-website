@@ -205,9 +205,10 @@ function route(){
   const series=/^series\/([\w-]+)$/.exec(h);
   tab=["owned","want","read"].includes(h)?h:"browse";
   document.body.dataset.tab=tab;
-  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab&&!/^(stats|friend)/.test(h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab&&!/^(stats|shop|friend)/.test(h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   document.querySelectorAll(".top a").forEach(a=>a.hash.slice(1)===h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(h==="stats") return statsPage();
+  if(h==="shop") return shopPage();
   if(h==="friends"||h.startsWith("friend/")){ if(hooks.page?.(h,my)===false||!hooks.page) main.innerHTML='<p class="note">Loading…</p>'; return }
   if(tab!=="browse") return collection();
   series?seriesView(series[1],my):browse(my);
@@ -317,6 +318,38 @@ function statsHTML(list,middle="",extra){
     +bars("Biggest series",[...grouped(own).values()].sort((a,b)=>b.length-a.length).slice(0,8).map(g=>[g[0].vol+(g[0].year?` (${g[0].year})`:""),g.length]));
 }
 function statsPage(){ main.innerHTML=`<div class="volhead"><h2>Your stats</h2></div>${statsHTML(Object.values(comics),'<div id="recs"></div>')}`; const box=$("#recs"); if(box) hooks.recommend?.(box,view) }
+/* ---------- shopping mode ---------- */
+let shopQ="", got=new Map(); // comics ticked off this visit, kept on screen so a mistake is easy to fix
+function shopPage(){
+  got=new Map();
+  main.innerHTML=`<div class="volhead"><h2>Shopping mode</h2></div><div class="row tools"><input type="search" id="sq" aria-label="Search your comics" placeholder="Do I have it? Try Batman" value="${esc(shopQ)}"></div><p class="note" id="status" role="status"></p><div id="shop"></div>`;
+  $("#sq").oninput=e=>{ shopQ=e.target.value; drawShop() }; drawShop();
+}
+// #1, #2, #3, #7 becomes "#1 to #3, #7". Anything that isn't a plain number is listed as it is.
+function shortRuns(list){
+  const plain=n=>/^\d{1,6}$/.test(n), n=[...new Set(list.map(c=>c.num).filter(plain).map(Number))].sort((a,b)=>a-b), out=[];
+  for(let i=0;i<n.length;i++){ const a=n[i]; while(n[i+1]===n[i]+1) i++; out.push(a===n[i]?"#"+a:n[i]===a+1?`#${a}, #${n[i]}`:`#${a} to #${n[i]}`) }
+  return [...out,...new Set(list.map(c=>c.num).filter(x=>!plain(x)).map(x=>"#"+x))].join(", ");
+}
+function drawShop(){
+  const box=$("#shop"); if(!box) return;
+  const words=bare(shopQ).split(" ").filter(Boolean), hit=c=>words.every(w=>` ${norm(c.vol)} ${norm(c.num)} ${norm(c.title)}`.includes(" "+w)||norm(c.vol).includes(w));
+  const buy=c=>c.want||got.has(c.id), all=Object.values(comics), left=all.filter(c=>c.want).length;
+  const list=sortComics(all.filter(c=>words.length?hit(c):buy(c)),"series"), groups=grouped(list);
+  $("#status").textContent=words.length?(list.length?"":"None of your comics match, so you don't have it on any list."):left?`${left} comic${left===1?"":"s"} to find${got.size?`, ${got.size} got so far`:""}`:got.size?"That's everything on your Want list. Nice one!":"";
+  if(!list.length&&!words.length){ box.innerHTML='<div class="empty"><h2>Nothing to shop for</h2><p>Comics you mark as Want appear here. You can still search above to check what you own.</p></div>'; return }
+  box.innerHTML=[...groups.values()].map(g=>{
+    const c=g[0], year=g.find(x=>x.year)?.year, own=(words.length?g:all.filter(x=>x.volId===c.volId&&x.vol===c.vol)).filter(x=>x.owned&&!got.has(x.id)), want=g.filter(buy);
+    return `<section class="shop"><h3>${esc(c.vol)}${year?` <span>(${esc(year)})</span>`:""}</h3>${own.length?`<p class="have"><b>You own</b> ${esc(shortRuns(own))}</p>`:words.length?'<p class="have"><b>You don\'t own any of these.</b></p>':""}
+      ${want.length?`<ul>${want.map(x=>`<li class="${got.has(x.id)?"done":""}"><span><b>#${esc(x.num)}</b> ${when(x.date)}</span><button class="btn${got.has(x.id)?"":" main"}" data-got="${esc(x.id)}" aria-label="${got.has(x.id)?"Undo":"Got it"}: ${esc(x.vol)} #${esc(x.num)}">${got.has(x.id)?"Undo":"Got it"}</button></li>`).join("")}</ul>`:""}</section>`;
+  }).join("");
+}
+main.addEventListener("click",e=>{
+  const b=e.target.closest("[data-got]"); if(!b) return; const id=b.dataset.got, c=comics[id]; if(!c) return;
+  if(got.has(id)){ got.delete(id); c.owned=false; c.want=true } else { pow(b,"owned"); got.set(id,1); setMark(c,"owned",true) }
+  save(); drawShop(); main.querySelector(`[data-got="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+});
+
 function drawList(){
   const all=Object.values(comics).filter(c=>c[tab]), box=main.querySelector(".groups"), more=main.querySelector(".more"), words=norm(cq).split(" ").filter(Boolean);
   main.querySelector(".tools").hidden=!all.length; shown.clear();
@@ -343,6 +376,14 @@ $("#import").onchange=async e=>{
   catch{ toast("That file isn't a backup from this site. Nothing was changed.") }
 };
 // Keep two open windows of the site in step.
-addEventListener("storage",e=>{ if(e.key===shelf()){ loadComics(); counts(); tab==="browse"?refreshMarks():drawList() } });
+addEventListener("storage",e=>{ if(e.key===shelf()){ loadComics(); counts(); tab==="browse"?refreshMarks():drawList(); drawShop() } });
 addEventListener("hashchange",route);
 loadComics(); counts(); route();
+
+/* ---------- home screen app ---------- */
+const signal=()=>{ $("#offline").hidden=navigator.onLine }; addEventListener("online",signal); addEventListener("offline",signal); signal();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+let installer=null;
+if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){ $("#install").hidden=true; navigator.storage?.persist?.().catch(()=>{}) } // ask the phone not to clear our data
+addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); installer=e; $("#installBtn").hidden=false; $("#installHow").hidden=true });
+$("#installBtn").onclick=async()=>{ if(!installer) return; installer.prompt(); const {outcome}=await installer.userChoice; installer=null; $("#installBtn").hidden=true; if(outcome==="accepted") $("#install").hidden=true; else $("#installHow").hidden=false };

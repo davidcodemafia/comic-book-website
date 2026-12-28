@@ -2,17 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://comicvine.gamespot.com; connect-src 'self' https://comic-book-website-olive.vercel.app; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://comicvine.gamespot.com; connect-src 'self' https://comic-book-website-olive.vercel.app; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comic Collection</title>
 <meta name="description" content="Track the Marvel and DC comics you own, want and have read.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffc400">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Comic Stash">
+<link rel="apple-touch-icon" href="icons/apple.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 1l4 7 7-4-1 8 6 4-6 4 1 8-7-4-4 7-4-7-7 4 1-8-6-4 6-4-1-8 7 4z' fill='%23ffdf1b' stroke='%23141414' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <h1 class="sr">Comic collection</h1>
 <div class="splash">
-  <div class="wrap top"><a class="btn" href="#stats">Stats</a><a class="btn" href="#friends" id="friendsBtn" hidden>Friends</a><button class="btn" id="openSettings">Settings</button></div>
+  <div class="wrap top"><a class="btn" href="#shop">Shopping</a><a class="btn" href="#stats">Stats</a><a class="btn" href="#friends" id="friendsBtn" hidden>Friends</a><button class="btn" id="openSettings">Settings</button></div>
   <nav class="wrap tabs" aria-label="Collection">
     <a href="#browse" data-tab="browse"><b>Browse</b></a>
     <a href="#owned" data-tab="owned"><b>Own</b><span></span></a>
@@ -20,6 +25,7 @@
     <a href="#read" data-tab="read"><b>Read</b><span></span></a>
   </nav>
 </div>
+<p id="offline" role="status" hidden>No signal. You can still use your lists, and changes will be sent when you're back online.</p>
 <div class="box">
   <main class="wrap" id="main"></main>
 </div>
@@ -53,6 +59,11 @@
     <p id="savedWhere">Your lists are saved in this browser only. Download a backup to keep them safe or move them to another device.</p>
     <div class="row"><button class="btn" id="export">Download backup</button><button class="btn" id="importBtn">Restore backup</button></div>
     <input type="file" id="import" accept=".json,application/json" hidden>
+  </section>
+  <section id="install">
+    <p>Put it on your phone's home screen. It opens like an app, even without signal.</p>
+    <button class="btn" id="installBtn" hidden>Install app</button>
+    <ul id="installHow"><li><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.</li><li><b>Android:</b> in the browser menu, tap Install app or Add to Home screen.</li></ul>
   </section>
   <section>
     <p>Series missing or out of date? Fetch the latest list.</p>

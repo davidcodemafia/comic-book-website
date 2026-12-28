@@ -12,7 +12,8 @@ const onPage = p => (location.hash.slice(1) || "browse").startsWith(p);
 async function call(action, data = {}) {
   let r; const who = account;
   try { r = await fetch(URL_, { method: "POST", headers: { "Content-Type": "application/json", ...(who ? { Authorization: "Bearer " + who.token } : {}) }, body: JSON.stringify({ ...data, do: action }) }); }
-  catch { throw new Error("Couldn't reach the account service. Check you're online and try again."); }
+  catch { $("#offline").hidden = false; throw new Error("Couldn't reach the account service. Check you're online and try again."); }
+  $("#offline").hidden = true;
   const d = await r.json().catch(() => null);
   if (r.status === 401 && who && account === who) { leave(); toast("You've been signed out. Sign in again to see your collection."); }
   if (!r.ok || !d) throw Object.assign(new Error(d?.error || "The account service isn't working right now. Try again later."), { status: r.status });
@@ -27,7 +28,7 @@ hooks.saved = () => {
   for (const [id, v] of now) if (seen.get(id) !== v) pending.add(id);
   for (const id of seen.keys()) if (!now.has(id)) pending.add(id);
   seen = now; store.set(pendKey(), JSON.stringify([...pending]));
-  clearTimeout(timer); timer = setTimeout(flush, 900);
+  clearTimeout(timer); timer = setTimeout(() => loaded ? flush() : reconnect(), 900);
 };
 async function flush() {
   if (!account || !loaded || busy || !pending.size) return !pending.size;
@@ -41,7 +42,7 @@ async function flush() {
       store.set(pendKey(), JSON.stringify([...pending]));
     }
     trouble = "";
-  } catch (e) { trouble = e.message; clearTimeout(timer); timer = setTimeout(flush, 30000); }
+  } catch (e) { trouble = e.message; clearTimeout(timer); timer = setTimeout(flush, 10000); }
   finally { busy = false; }
   return !pending.size;
 }
@@ -59,10 +60,10 @@ function load() {
     {
       for (const id of pending) comics[id] ? cloud[id] = comics[id] : delete cloud[id]; // changes not sent yet win
       comics = cloud; seen = snap(); store.set(shelf(), JSON.stringify(comics)); counts();
-      tab === "browse" ? refreshMarks() : drawList(); if (onPage("stats")) route();
+      tab === "browse" ? refreshMarks() : drawList(); drawShop(); if (onPage("stats")) route();
     }
     loaded = true; loadedAt = Date.now(); trouble = ""; flush();
-  })().catch(e => { loading = null; trouble = e.message; throw e; });
+  })().catch(e => { loading = null; trouble = e.message; clearTimeout(retry); retry = setTimeout(reconnect, 10000); throw e; });
 }
 function badge() { const n = people.incoming.length, b = $("#friendsBtn"); b.textContent = account ? (n ? `Friends (${n} new)` : "Friends") : "Sign in"; b.hidden = false; }
 
@@ -82,7 +83,7 @@ async function enter(d) {
   if (onPage("friends")) route();
 }
 function leave() {
-  if (!account) return; clearTimeout(timer); store.del(shelf()); store.del(pendKey()); store.del("longbox-account");
+  if (!account) return; clearTimeout(timer); clearTimeout(retry); store.del(shelf()); store.del(pendKey()); store.del("longbox-account");
   account = null; pending.clear(); loaded = false; loading = null; newCode = ""; Object.assign(people, { friends: [], incoming: [], outgoing: [] });
   loadComics(); counts(); badge(); route();
 }
@@ -185,6 +186,11 @@ hooks.friendShelves = async () => {
   return account === who ? shelves.list.filter(f => people.friends.includes(f.name)) : [];
 };
 
+// After no signal: load what was missed, then send what changed.
+let retry;
+function reconnect() { if (!account) return; if (loaded) flush(); else load().then(() => { if (onPage("friends")) route(); }).catch(() => {}); }
+addEventListener("online", reconnect);
+
 /* ---------- go ---------- */
 badge();
 if (account) { start(); load().catch(() => {}); }
@@ -192,6 +198,7 @@ if (onPage("friend")) route();
 document.addEventListener("visibilitychange", () => {
   if (!account) return;
   if (document.hidden) { clearTimeout(timer); flush(); }
+  else if (!loaded || pending.size) reconnect();
   else if (loaded && !pending.size && Date.now() - loadedAt > 3e5) { loading = null; load().catch(() => {}); } // pick up changes from other devices
 });
 addEventListener("storage", e => { if (e.key === "longbox-account") location.reload(); else if (account && e.key === shelf()) seen = snap(); });
