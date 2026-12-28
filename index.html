@@ -188,7 +188,7 @@ dialog section p{margin:0 0 12px;color:var(--soft)}
 "use strict";
 const API = "https://comicvine.gamespot.com/api/";
 // Shared connection (api/comics.js) for visitors without their own key. Empty means everyone needs a key.
-const SHARED = location.hostname.endsWith(".vercel.app") ? "/api/comics"
+const SHARED = /(^|\.)comicstash\.xyz$|\.vercel\.app$/.test(location.hostname) ? "/api/comics"
   : location.hostname.endsWith(".github.io") ? "https://comic-book-website-olive.vercel.app/api/comics" : "";
 // Accounts and friends (accounts.js and api/account.js). Needs a database connected on the host.
 const ACCOUNTS = true;
