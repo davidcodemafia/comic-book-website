@@ -38,6 +38,8 @@ async function findIssues(id, numbers, total) {
 }
 
 /* ---------- because you own ---------- */
+// Collected editions repeat comics that belong to another series.
+const REPRINT = /\b(masterworks|epic collection|omnibus|essential|archives?|showcase presents|chronicles|complete collection|ultimate collection|compendium|treasury|facsimile|digest|the best of|greatest|reprint|deluxe|absolute|by .+ collection|tpb|hc|poster|handbook|sketchbook|true believers|gallery edition|artist s edition|milestone edition|modern era)\b/;
 async function picks(groups) {
   const likes = [...groups].map(([id, g]) => ({ id, c: g[0], n: g.filter(c => c.owned || c.read).length })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 4);
   if (!likes.length) return [];
@@ -49,10 +51,12 @@ async function picks(groups) {
   const rank = m => { const a = [...m].map(([id, o]) => ({ id, ...o })).sort((a, b) => b.w - a.w), t = a[0]?.w || 1; a.forEach(o => o.w /= t); return a; };
   const heroes = rank(chars).slice(0, 8).map(h => ({ ...h, key: " " + bare(h.name) + " " })).filter(h => h.key.length > 5), team = rank(staff).slice(0, 4);
   const works = (await Promise.allSettled(team.map(t => worksOf(t.id)))).map(r => new Set(r.status === "fulfilled" ? r.value.map(String) : []));
+  // Someone credited on hundreds of series says less about your taste than someone credited on twenty.
+  team.forEach((t, i) => t.w /= Math.max(1, Math.log2(works[i].size || 1) / 4));
   const skip = skipped(), famous = new Set(FIRST.map(bare)), pool = [];
   for (const v of await getCatalogue()) {
     if (groups.has(v.id) || skip.has(v.id)) continue; const key = v.key ??= bare(v.name), padded = " " + key + " ";
-    const hero = heroes.find(h => padded.includes(h.key)), by = team.filter((t, i) => works[i].has(v.id)); if (!hero && !by.length) continue;
+    if (REPRINT.test(key)) continue; const hero = heroes.find(h => padded.includes(h.key)), by = team.filter((t, i) => works[i].has(v.id)); if (!hero && !by.length) continue;
     pool.push({ v, hero, by, s: (hero ? hero.w : 0) + by.reduce((n, t) => n + t.w * .45, 0) + (famous.has(key) ? .35 : 0) - Math.min(key.length, 60) / 200 });
   }
   pool.sort((a, b) => b.s - a.s);
@@ -60,12 +64,12 @@ async function picks(groups) {
   const seen = {}, short = pool.filter(x => { const k = x.hero?.id ? "h" + x.hero.id : "p" + x.by[0].id; return (seen[k] = (seen[k] || 0) + 1) <= 20; }).slice(0, 80), d = {};
   for (let i = 0; i < short.length; i += 40) Object.assign(d, await shared.details(short.slice(i, i + 40).map(x => x.v.id)));
   const used = {}, out = [];
-  for (const x of short.filter(x => (d[x.v.id]?.count || 0) >= 4).map(x => ({ ...x, info: d[x.v.id], s: x.s + Math.log2(Math.min(d[x.v.id].count, 256)) * .08 })).sort((a, b) => b.s - a.s)) {
+  for (const x of short.filter(x => (d[x.v.id]?.count || 0) >= 4).map(x => ({ ...x, info: d[x.v.id], s: x.s + Math.log2(Math.min(d[x.v.id].count, 256)) * .12 })).sort((a, b) => b.s - a.s)) {
     const k = x.hero?.id ? "h" + x.hero.id : "p" + x.by[0].id; if ((used[k] = (used[k] || 0) + 1) > 3) continue; out.push(x); if (out.length === 12) break;
   }
   return out;
 }
-const because = x => [x.hero && (bare(x.hero.from).includes(bare(x.hero.name)) ? `More ${x.hero.name}, like your ${x.hero.from} comics.` : `${x.hero.name} is a regular in ${x.hero.from}, which you have.`), x.by.length && `${x.by.slice(0, 2).map(t => t.name).join(" and ")} also worked on ${x.by[0].from}.`].filter(Boolean).join(" ");
+const because = x => [x.hero && (bare(x.hero.from).includes(bare(x.hero.name)) ? `More ${x.hero.name}, like your ${x.hero.from} comics.` : `${x.hero.name} is a regular in ${x.hero.from}, which you have.`), !x.hero && x.by.length && `${x.by.slice(0, 2).map(t => t.name).join(" and ")} also worked on ${x.by[0].from}.`].filter(Boolean).join(" ");
 
 /* ---------- your friends own ---------- */
 async function fromFriends(groups) {
