@@ -20,6 +20,8 @@ async function call(action, data = {}) {
   return d;
 }
 
+hooks.call = call;
+
 /* ---------- syncing ---------- */
 function start() { pending = new Set(); try { pending = new Set(JSON.parse(store.get(pendKey())) || []); } catch {} seen = snap(); loaded = false; loading = null; }
 hooks.saved = () => {
@@ -83,7 +85,7 @@ async function enter(d) {
   if (onPage("friends")) route();
 }
 function leave() {
-  if (!account) return; clearTimeout(timer); clearTimeout(retry); store.del(shelf()); store.del("longbox-profile-" + account.name.toLowerCase()); store.del(pendKey()); store.del("longbox-account");
+  if (!account) return; clearTimeout(timer); clearTimeout(retry); store.del(shelf()); store.del(shelf() + "-reading"); store.del(shelf() + "-reading-unsent"); store.del("longbox-profile-" + account.name.toLowerCase()); store.del(pendKey()); store.del("longbox-account");
   account = null; pending.clear(); loaded = false; loading = null; newCode = ""; Object.assign(people, { friends: [], incoming: [], outgoing: [] });
   loadComics(); counts(); badge(); route();
 }

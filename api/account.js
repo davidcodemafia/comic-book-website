@@ -29,6 +29,7 @@ const setup = () => ready ||= tx(async q => {
   await q("select pg_advisory_xact_lock(7201)");
   await q(`create table if not exists users(id uuid primary key default gen_random_uuid(), name text not null, name_key text not null unique, pass text not null, recovery text not null, created timestamptz not null default now())`);
   await q(`alter table users add column if not exists profile jsonb not null default '{}'`);
+  await q(`alter table users add column if not exists reading jsonb not null default '{}'`);
   await q(`create table if not exists sessions(token text primary key, user_id uuid not null references users on delete cascade, expires timestamptz not null)`);
   await q(`create table if not exists comics(user_id uuid not null references users on delete cascade, id text not null, data jsonb not null, primary key(user_id, id))`);
   await q(`create table if not exists friends(a uuid not null references users on delete cascade, b uuid not null references users on delete cascade, sender uuid not null, ok boolean not null default false, primary key(a, b), check(a < b))`);
@@ -86,6 +87,14 @@ function profile(p) {
   const t = v => typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 40).toWellFormed() : "", photo = typeof p?.photo === "string" ? p.photo : "";
   if (photo && (photo.length > 150000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(photo))) throw fail(400, "That picture can't be used. Try another one.");
   return { photo, hero: t(p?.hero), villain: t(p?.villain), favs: (Array.isArray(p?.favs) ? p.favs : []).map(String).filter(i => /^\d{1,12}$/.test(i)).slice(0, 5) };
+}
+
+// A person's own reading orders, and which books they have.
+function reading(r) {
+  const t = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n).toWellFormed() : "", list = (v, n) => Array.isArray(v) ? v.slice(0, n) : [];
+  return { at: Number.isFinite(r?.at) ? Math.min(r.at, Date.now() + 60000) : 0, books: list(r?.books, 200).filter(b => /^[a-z]{1,12}$/.test(b)),
+    orders: list(r?.orders, 20).filter(o => /^my-[a-z0-9]{1,20}$/.test(o?.id)).map(o => ({ id: o.id, name: t(o.name, 80) || "Untitled", about: "", chapters: list(o.chapters, 60).map(c => ({ title: t(c?.title, 120),
+      parts: list(c?.parts, 5).filter(p => /^\d{1,9}$/.test(p?.vol) && /^[\d, #to-]{1,80}$/i.test(p?.range)).map(p => ({ vol: p.vol, range: p.range, name: t(p.name, 200), year: t(p.year, 6), pub: p.pub === "dc" ? "dc" : "marvel" })) })).filter(c => c.parts.length) })) };
 }
 
 /* ---------- actions ---------- */
@@ -146,6 +155,8 @@ const signedIn = {
     const [u] = await sql(`select profile, created as since from users where id=$1`, [b.name === undefined ? me.id : await friendOf(me, b.name)]);
     return u;
   },
+  async reading(b, { me }) { return (await sql(`select reading from users where id=$1`, [me.id]))[0]; },
+  async savereading(b, { me }) { await sql(`update users set reading=$2 where id=$1`, [me.id, JSON.stringify(reading(b.reading))]); return {}; },
   async saveprofile(b, { me }) {
     const [u] = await sql(`update users set profile=$2 where id=$1 returning profile, created as since`, [me.id, JSON.stringify(profile(b.profile))]);
     return u;

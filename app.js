@@ -205,10 +205,11 @@ function route(){
   const series=/^series\/([\w-]+)$/.exec(h);
   tab=["owned","want","read"].includes(h)?h:"browse";
   document.body.dataset.tab=tab;
-  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab&&!/^(stats|shop|friend|me$)/.test(h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  document.querySelectorAll(".tabs a").forEach(a=>a.dataset.tab===tab&&!/^(stats|shop|orders?$|order\/|friend|me$)/.test(h)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   document.querySelectorAll(".top a").forEach(a=>a.hash.slice(1)===h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   if(h==="stats") return statsPage();
   if(h==="shop") return shopPage();
+  if(/^orders?($|\/)/.test(h)){ if(hooks.reading) hooks.reading(h,my); else main.innerHTML='<p class="note">Loading…</p>'; return }
   if(h==="friends"||h==="me"||h.startsWith("friend/")){ if(hooks.page?.(h,my)===false||!hooks.page) main.innerHTML='<p class="note">Loading…</p>'; return }
   if(tab!=="browse") return collection();
   series?seriesView(series[1],my):browse(my);
@@ -288,7 +289,7 @@ let cq="", limit=100;
 const EMPTY={owned:["No comics here yet","Find a series in Browse and press Own on each issue you have."],want:["Your want list is empty","Press Want on any issue you're hunting for. It leaves this list when you mark it as owned."],read:["No comics marked as read","Press Read on anything you've finished, whether you own it or not."]};
 function collection(){
   limit=100; cq="";
-  main.innerHTML=`<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">Series A to Z</option><option value="added">Newest added</option><option value="old">Oldest comic first</option><option value="top">Highest rated</option></select></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
+  main.innerHTML=`${tab==="read"?'<p class="back"><a class="btn" href="#orders">Reading orders</a></p>':""}<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">Series A to Z</option><option value="added">Newest added</option><option value="old">Oldest comic first</option><option value="top">Highest rated</option></select></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
   $("#sort").value=sort;
   $("#cq").oninput=e=>{ cq=e.target.value; drawList() }; $("#pub").onchange=e=>{ pub=e.target.value; drawList() }; $("#sort").onchange=e=>{ sort=e.target.value; drawList() };
   drawList();

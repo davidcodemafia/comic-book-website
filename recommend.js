@@ -29,6 +29,7 @@ async function runs(groups) {
 async function findIssues(id, numbers, total) {
   const left = new Set(numbers), found = [], tried = new Set(), pages = [];
   for (const n of numbers) { const p = Math.floor((n - 1) / 100); for (const q of [p, p + 1, p - 1]) pages.push([Math.abs(q - p), q]); }
+  for (let p = 0; p * 100 < Math.min(total || 0, 1000); p++) pages.push([9, p]); // some series don't start at #1
   pages.sort((a, b) => a[0] - b[0]);
   for (const [, p] of pages) {
     if (!left.size || tried.size >= 5) break; if (p < 0 || tried.has(p) || p * 100 >= Math.max(total || 0, 1)) continue; tried.add(p);
@@ -36,6 +37,8 @@ async function findIssues(id, numbers, total) {
   }
   return found.sort((a, b) => a.num - b.num);
 }
+
+hooks.findIssues = findIssues;
 
 /* ---------- because you own ---------- */
 // Collected editions repeat comics that belong to another series.
