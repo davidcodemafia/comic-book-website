@@ -69,7 +69,8 @@ function comic(c) {
   if (!c || typeof c !== "object" || !/^\d{1,12}$/.test(String(c.id))) return null;
   const t = (v, n = 300) => String(v ?? "").replace(/\u0000/g, "").slice(0, n).toWellFormed(), link = v => CV.test(v) ? t(v) : "";
   const o = { id: String(c.id), num: t(c.num, 40), title: t(c.title), volId: t(c.volId, 12).replace(/\D/g, ""), vol: t(c.vol), year: t(c.year, 8), pub: ["marvel", "dc"].includes(c.pub) ? c.pub : "",
-    date: t(c.date, 12), img: link(c.img), url: link(c.url), owned: !!c.owned, want: !!c.want && !c.owned, read: !!c.read, at: Number.isFinite(+c.at) ? +c.at : 0 };
+    date: t(c.date, 12), img: link(c.img), url: link(c.url), owned: !!c.owned, want: !!c.want && !c.owned, read: !!c.read, at: Number.isFinite(+c.at) ? +c.at : 0,
+    rating: [1, 2, 3, 4, 5].includes(c.rating) ? c.rating : 0, note: t(c.note, 1000), share: !!c.share && !!c.note };
   return o.owned || o.want || o.read ? o : null;
 }
 const find = async name => (await sql(`select id, name from users where name_key=$1`, [username(name).toLowerCase()]))[0];
@@ -127,7 +128,9 @@ const signedIn = {
     }
     const after = /^\d{1,12}$/.test(b.after || "") ? b.after : "";
     const rows = await sql(`select id, data from comics where user_id=$1 and id collate "C" > $2 order by id collate "C" limit $3`, [owner, after, PAGE]);
-    return { comics: rows.map(r => r.data), next: rows.length === PAGE ? rows.at(-1).id : null };
+    // Friends see ratings, but a note only if its owner chose to share it.
+    const seen = owner === me.id ? c => c : ({ share, ...c }) => ({ ...c, note: share ? c.note : "" });
+    return { comics: rows.map(r => seen(r.data)), next: rows.length === PAGE ? rows.at(-1).id : null };
   },
   async sync(b, { me }) {
     if (!Array.isArray(b.changed) || !Array.isArray(b.removed) || b.changed.length + b.removed.length > 500) throw fail(400, "Bad update.");

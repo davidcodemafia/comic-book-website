@@ -74,7 +74,7 @@ async function enter(d) {
   await load();
   let guest = []; try { guest = Object.values(JSON.parse(store.get("longbox-comics")) || {}).map(cleanComic).filter(Boolean); } catch {}
   if (guest.length && confirm(`This browser has ${plural(guest.length, "comic")} saved from before you signed in. Move ${guest.length === 1 ? "it" : "them"} into your account?`)) {
-    for (const g of guest) { const m = comics[g.id]; comics[g.id] = m ? { ...m, owned: m.owned || g.owned, read: m.read || g.read, want: (m.want || g.want) && !(m.owned || g.owned) } : g; }
+    for (const g of guest) { const m = comics[g.id]; comics[g.id] = m ? { ...m, owned: m.owned || g.owned, read: m.read || g.read, want: (m.want || g.want) && !(m.owned || g.owned) } : g; if (m) Object.assign(comics[g.id], m.rating || m.note ? {} : { rating: g.rating, note: g.note, share: g.share }); }
     save(); clearTimeout(timer);
     if (await flush()) store.del("longbox-comics"); // only once they are safely in the account
     toast(`${plural(guest.length, "comic")} moved into your account`);
@@ -102,7 +102,7 @@ function signInPage(mode, msg = "") {
     ${mode === "reset" ? '<label>Recovery code<input name="code" type="text" autocomplete="off" spellcheck="false" required></label>' : ""}
     <label>${mode === "reset" ? "New password" : "Password"}<input name="password" type="password" autocomplete="${mode === "login" ? "current-password" : "new-password"}" required ${mode === "login" ? "" : 'minlength="8"'} maxlength="200"></label>
     ${mode === "login" ? "" : '<p class="note">At least 8 characters. Don\'t reuse one from another site.</p>'}
-    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists.</p>' : ""}
+    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists and your ratings.</p>' : ""}
     <button class="btn main">${T[1]}</button></form>
     <p class="error" role="alert">${esc(msg)}</p>
     <div class="row">${mode !== "login" ? '<button class="btn" data-go="login">Sign in instead</button>' : '<button class="btn" data-go="signup">Create an account</button><button class="btn" data-go="reset">Forgot password</button>'}</div></div>`;
@@ -157,18 +157,19 @@ async function friendPage(name, my) {
   catch (e) { if (my === view) { main.lastChild.className = "error"; main.lastChild.textContent = e.message; } return; }
   if (my !== view) return;
   const all = Object.values(theirs), shownName = people.friends.find(n => n.toLowerCase() === name.toLowerCase()) || name;
-  const V = [["owned", "Own", c => c.owned], ["want", "Want", c => c.want], ["read", "Read", c => c.read], ["stats", "Stats"],
+  const V = [["owned", "Own", c => c.owned], ["want", "Want", c => c.want], ["read", "Read", c => c.read], ["top", "Top rated", c => c.rating >= 4], ["stats", "Stats"],
     ["both", "You both own", c => c.owned && comics[c.id]?.owned], ["forme", "They have, you want", c => c.owned && comics[c.id]?.want], ["forthem", "You have, they want", c => c.want && comics[c.id]?.owned]];
+  const said = c => c.rating || c.note ? `<p class="theirs"><b>${esc(shownName)}:</b> ${c.rating ? `<span class="stars" role="img" aria-label="${c.rating} out of 5">${stars(c.rating)}</span>` : ""}${c.note ? `<br>“${esc(c.note)}”` : ""}</p>` : "";
   let now = "owned", max = 100;
   main.innerHTML = `<p><a href="#friends">Back to friends</a></p><div class="volhead"><h2>${esc(shownName)}</h2></div><div class="row tools views" role="group" aria-label="Show"></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
   const bar = main.querySelector(".views"), box = main.querySelector(".groups"), more = main.querySelector(".more");
   function draw() {
     bar.innerHTML = V.map(([k, t, f]) => `<button class="btn" data-v="${k}" aria-pressed="${k === now}">${t}${f ? ` (${all.filter(f).length})` : ""}</button>`).join("");
     shown.clear(); more.innerHTML = ""; const f = V.find(v => v[0] === now)[2];
-    if (!f) { $("#status").textContent = ""; box.innerHTML = statsHTML(all); return; }
-    const g = grouped(sortComics(all.filter(f), "series")), n = all.filter(f).length;
+    if (!f) { $("#status").textContent = ""; box.innerHTML = statsHTML(all, "", said); return; }
+    const g = grouped(sortComics(all.filter(f), now === "top" ? "top" : "series")), n = all.filter(f).length;
     $("#status").textContent = n ? `${plural(n, "comic")} in ${g.size} series. The buttons under each comic change your own lists.` : "No comics here.";
-    box.innerHTML = groupsHTML(g, max);
+    box.innerHTML = groupsHTML(g, max, said);
     if (n > max) { more.innerHTML = '<button class="btn">Show more comics</button>'; more.firstChild.onclick = () => { max += 100; draw(); }; }
   }
   bar.onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; now = b.dataset.v; max = 100; draw(); bar.querySelector(`[data-v=${now}]`).focus(); };

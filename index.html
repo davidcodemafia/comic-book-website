@@ -25,6 +25,22 @@
 </div>
 <footer><div class="wrap"><span>Comic data and covers from <a href="https://comicvine.gamespot.com/">Comic Vine</a>. A personal, non-commercial project, not affiliated with Marvel or DC.</span></div></footer>
 
+<dialog id="rate" aria-labelledby="rateTitle">
+  <h2 id="rateTitle"></h2>
+  <form id="rateForm">
+    <fieldset class="pick"><legend>Your rating</legend>
+      <input type="radio" name="stars" value="1" id="s1"><label for="s1" title="1 star"><span class="sr">1 star</span></label>
+      <input type="radio" name="stars" value="2" id="s2"><label for="s2" title="2 stars"><span class="sr">2 stars</span></label>
+      <input type="radio" name="stars" value="3" id="s3"><label for="s3" title="3 stars"><span class="sr">3 stars</span></label>
+      <input type="radio" name="stars" value="4" id="s4"><label for="s4" title="4 stars"><span class="sr">4 stars</span></label>
+      <input type="radio" name="stars" value="5" id="s5"><label for="s5" title="5 stars"><span class="sr">5 stars</span></label>
+    </fieldset>
+    <label class="notebox">Your note<textarea name="note" rows="4" maxlength="1000" placeholder="What did you think?"></textarea></label>
+    <div id="shareRow"><label class="check"><input type="checkbox" name="share"> Let friends see this note</label><p class="note">Friends can always see your star rating.</p></div>
+    <p class="note" id="rateHint">Saving this also marks the comic as Read.</p>
+    <div class="row"><button class="btn main">Save</button><button type="button" class="btn" id="rateCancel">Cancel</button><button type="button" class="btn" id="rateClear">Remove</button></div>
+  </form>
+</dialog>
 <dialog id="settings" aria-labelledby="setTitle">
   <h2 id="setTitle">Settings</h2>
   <section>

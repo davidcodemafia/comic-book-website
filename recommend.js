@@ -40,8 +40,10 @@ async function findIssues(id, numbers, total) {
 /* ---------- because you own ---------- */
 // Collected editions repeat comics that belong to another series.
 const REPRINT = /\b(masterworks|epic collection|omnibus|essential|archives?|showcase presents|chronicles|complete collection|ultimate collection|compendium|treasury|facsimile|digest|the best of|greatest|reprint|deluxe|absolute|by .+ collection|tpb|hc|poster|handbook|sketchbook|true believers|gallery edition|artist s edition|milestone edition|modern era)\b/;
+// How much a comic says about your taste: unrated counts as one, five stars as double, one star as nothing.
+const LIKED = [1, 0, .3, 1, 1.5, 2];
 async function picks(groups) {
-  const likes = [...groups].map(([id, g]) => ({ id, c: g[0], n: g.filter(c => c.owned || c.read).length })).filter(x => x.n).sort((a, b) => b.n - a.n).slice(0, 4);
+  const likes = [...groups].map(([id, g]) => ({ id, c: g[0], n: g.reduce((t, c) => t + (c.owned || c.read ? LIKED[c.rating || 0] : 0), 0) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 4);
   if (!likes.length) return [];
   const got = (await Promise.allSettled(likes.map(x => profile(x.id)))), ok = got.map((r, i) => r.status === "fulfilled" && { ...likes[i], p: r.value }).filter(Boolean);
   if (!ok.length) throw got[0].reason;

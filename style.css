@@ -73,6 +73,25 @@ a.cover:hover{transform:rotate(-2deg) scale(1.03);z-index:1}
 .marks [data-m=read][aria-pressed=true]{background:#ff9a1f}
 .marks button:focus-visible{position:relative;z-index:1;outline-offset:0}
 
+.rate{margin-top:auto}.rate+.marks{margin-top:0}
+.rate button{width:100%;min-height:36px;border:3px solid var(--ink);border-bottom:0;background:#fff;font:400 1.05rem/1 var(--loud);letter-spacing:.04em;padding:4px}
+.rate button:hover{background:var(--well)}
+.rate{display:flex;flex-direction:column}.rate .mynote{order:-1}
+.stars{font:700 1.2rem/1 system-ui,sans-serif;letter-spacing:.08em;color:#a35a00}
+.card .mynote{color:var(--ink);background:var(--well);border-left:4px solid var(--ink);padding:6px 8px;overflow-wrap:anywhere;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.card .theirs{color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.pick{border:0;padding:0;margin:0 0 14px;display:flex}
+.pick legend,.notebox{font-weight:700}.pick legend{padding:0}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick label{font:700 2.7rem/1 system-ui,sans-serif;width:52px;height:52px;display:grid;place-items:center;cursor:pointer;color:#8b8b8b}
+.pick label::before{content:"☆"}
+.pick input:checked+label,.pick label:has(~input:checked),.pick label:hover,.pick label:has(~label:hover){color:#c26a00}
+.pick input:checked+label::before,.pick label:has(~input:checked)::before,.pick label:hover::before,.pick label:has(~label:hover)::before{content:"★"}
+.pick input:focus-visible+label{outline:4px solid var(--blue)}
+textarea{display:block;width:100%;margin-top:4px;font:inherit;color:inherit;background:#fff;border:3px solid var(--ink);border-radius:0;padding:8px 12px;resize:vertical}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.check input{width:22px;height:22px;accent-color:var(--blue)}
+#rate .notebox{display:block;margin-bottom:8px}#rate .note{margin-bottom:12px}
+
 /* Caption boxes, like a narrator's */
 .group{margin-bottom:50px}
 .group header{display:flex;align-items:stretch;flex-wrap:wrap;margin-bottom:18px}

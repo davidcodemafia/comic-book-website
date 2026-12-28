@@ -61,7 +61,8 @@ function cleanComic(c){
   if(!c || !/^[\w-]{1,40}$/.test(String(c.id)) || !(c.owned||c.want||c.read)) return null;
   const t=v=>String(v??"").slice(0,300);
   return {id:String(c.id),num:t(c.num),title:t(c.title),volId:t(c.volId).replace(/[^\w-]/g,""),vol:t(c.vol),year:t(c.year),pub:Object.hasOwn(PUBS,c.pub)?c.pub:"",
-    date:t(c.date),img:safeUrl(t(c.img)),url:safeUrl(t(c.url)),owned:!!c.owned,want:!!c.want&&!c.owned,read:!!c.read,at:+c.at||Date.now()};
+    date:t(c.date),img:safeUrl(t(c.img)),url:safeUrl(t(c.url)),owned:!!c.owned,want:!!c.want&&!c.owned,read:!!c.read,at:+c.at||Date.now(),
+    rating:[1,2,3,4,5].includes(+c.rating)?+c.rating:0,note:String(c.note??"").slice(0,1000),share:!!c.share};
 }
 function addClean(c){ const x=cleanComic(c); if(x) comics[x.id]=x; return !!x }
 function save(){ store.set(shelf(),JSON.stringify(comics)); counts(); hooks.saved?.(); if(!storageOK) toast("This browser isn't letting the site save. Download a backup in Settings before you leave.") }
@@ -105,12 +106,18 @@ function marks(c){
   const m=comics[c.id]||{}, label=`${c.vol} #${c.num}`;
   return [["owned","Own"],["want","Want"],["read","Read"]].map(([k,t])=>`<button data-m="${k}" aria-pressed="${!!m[k]}" aria-label="${t}: ${esc(label)}"${k==="want"&&m.owned?' disabled title="You own this one"':""}>${t}</button>`).join("");
 }
-function issueCard(c){
+function issueCard(c,extra){
   shown.set(c.id,c);
   const art=coverHTML(c.vol,c.num,c.pub,c.img);
   const sub=when(c.date);
   return `<li class="card" data-id="${esc(c.id)}">${c.url?`<a class="cover ${c.pub}" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(c.vol)} #${esc(c.num)} on Comic Vine">${art}</a>`:`<div class="cover ${c.pub}" aria-hidden="true">${art}</div>`}
-    <h3>#${esc(c.num)}</h3><p>${c.title?esc(c.title)+"<br>":""}${sub}</p><div class="marks">${marks(c)}</div></li>`;
+    <h3>#${esc(c.num)}</h3><p>${c.title?esc(c.title)+"<br>":""}${sub}</p>${extra?.(c)||""}<div class="rate">${rateHTML(c)}</div><div class="marks">${marks(c)}</div></li>`;
+}
+const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
+// My own rating and note, whoever's list the comic is being shown in.
+function rateHTML(c){
+  const m=comics[c.id], n=m?.rating||0;
+  return `<button data-rate aria-label="${n?`Rated ${n} out of 5. Change rating or note`:"Rate or add a note"}: ${esc(c.vol)} #${esc(c.num)}">${n?`<span class="stars">${stars(n)}</span>`:m?.note?"Edit note":"Rate it"}</button>${m?.note?`<p class="mynote">${esc(m.note)}</p>`:""}`;
 }
 let toastTimer, undoFn;
 function toast(msg,undo){
@@ -125,23 +132,48 @@ function pow(b,k){
   document.body.append(d); setTimeout(()=>d.remove(),800);
 }
 function setMark(c,k,on){
-  const m=comics[c.id]||{...c,owned:false,want:false,read:false,at:Date.now()};
+  const m=comics[c.id]||{...c,owned:false,want:false,read:false,at:Date.now(),rating:0,note:"",share:false}; // never copy a friend's rating or note
   m[k]=on; if(k==="owned"&&on) m.want=false;
   if(m.owned||m.want||m.read) comics[c.id]=m; else delete comics[c.id];
 }
 function snapshot(){ const s=JSON.stringify(comics), where=shelf(); return ()=>{ if(shelf()!==where) return; comics=JSON.parse(s); save(); tab==="browse"?refreshMarks():drawList() } }
-const refreshMarks=()=>main.querySelectorAll(".card[data-id]").forEach(li=>{ const c=shown.get(li.dataset.id); if(c) li.querySelector(".marks").innerHTML=marks(c) });
+const paint=(li,c)=>{ li.querySelector(".marks").innerHTML=marks(c); li.querySelector(".rate").innerHTML=rateHTML(c) };
+const refreshMarks=()=>main.querySelectorAll(".card[data-id]").forEach(li=>{ const c=shown.get(li.dataset.id); if(c) paint(li,c) });
 
 main.addEventListener("click",e=>{
   const b=e.target.closest("[data-m]"); if(!b) return;
-  const li=b.closest(".card"), c=shown.get(li.dataset.id), k=b.dataset.m, on=b.getAttribute("aria-pressed")!=="true", undo=snapshot();
+  const li=b.closest(".card"), c=shown.get(li.dataset.id), k=b.dataset.m, on=b.getAttribute("aria-pressed")!=="true", undo=snapshot(), had=comics[c.id]?.rating||comics[c.id]?.note;
   if(on) pow(b,k);
   setMark(c,k,on); save();
   if(tab!=="browse" && !comics[c.id]?.[tab]){
     drawList(); (main.querySelector(".marks button")||$(".tabs [aria-current]")).focus({preventScroll:true});
     if(storageOK) toast(`${c.vol} #${c.num} ${k==="owned"&&on?"moved to Own":"removed from this list"}`,undo);
-  }else{ li.querySelector(".marks").innerHTML=marks(c); li.querySelector(`[data-m=${k}]`).focus({preventScroll:true}) }
+  }else{
+    paint(li,c); li.querySelector(`[data-m=${k}]`).focus({preventScroll:true});
+    if(had&&!comics[c.id]&&storageOK) toast(`${c.vol} #${c.num} is off all your lists, so its rating and note were removed`,undo);
+  }
 });
+
+/* ---------- ratings and notes ---------- */
+let rating=null; // the comic being rated
+main.addEventListener("click",e=>{
+  const b=e.target.closest("[data-rate]"); if(!b) return;
+  rating=shown.get(b.closest(".card").dataset.id); const m=comics[rating.id], f=$("#rateForm");
+  $("#rateTitle").textContent=`${rating.vol} #${rating.num}`; f.reset();
+  if(m?.rating) f.elements.stars.value=m.rating; f.elements.note.value=m?.note||""; f.elements.share.checked=!!m?.share;
+  $("#rateHint").hidden=!!m; $("#rateClear").hidden=!(m?.rating||m?.note); $("#shareRow").hidden=!account; $("#rate").showModal();
+});
+function saveRating(n,note,share){
+  const c=rating, undo=snapshot(), isNew=!comics[c.id]; $("#rate").close();
+  if(isNew){ if(!n&&!note) return; setMark(c,"read",true) } // rating a comic means you've read it
+  Object.assign(comics[c.id],{rating:n,note,share:!!note&&share}); save();
+  if(tab==="browse") refreshMarks(); else drawList();
+  main.querySelector(`.card[data-id="${c.id}"] [data-rate]`)?.focus({preventScroll:true});
+  if(storageOK) toast(!n&&!note?"Rating and note removed":isNew?"Saved, and marked as Read":"Saved",undo);
+}
+$("#rateForm").onsubmit=e=>{ e.preventDefault(); const f=e.target.elements; saveRating(+f.stars.value||0,f.note.value.trim(),f.share.checked) };
+$("#rateClear").onclick=()=>saveRating(0,"",false);
+$("#rateCancel").onclick=()=>$("#rate").close();
 
 /* ---------- views ---------- */
 let tab="browse", view=0, catalogue=null, catLoad=null, q="", pub="", sort="series";
@@ -235,30 +267,31 @@ let cq="", limit=100;
 const EMPTY={owned:["No comics here yet","Find a series in Browse and press Own on each issue you have."],want:["Your want list is empty","Press Want on any issue you're hunting for. It leaves this list when you mark it as owned."],read:["No comics marked as read","Press Read on anything you've finished, whether you own it or not."]};
 function collection(){
   limit=100; cq="";
-  main.innerHTML=`<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">Series A to Z</option><option value="added">Newest added</option><option value="old">Oldest comic first</option></select></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
+  main.innerHTML=`<div class="row tools"><input type="search" id="cq" aria-label="Search this list" placeholder="Search this list">${pubSelect()}<select id="sort" aria-label="Sort by"><option value="series">Series A to Z</option><option value="added">Newest added</option><option value="old">Oldest comic first</option><option value="top">Highest rated</option></select></div><p class="note" id="status" role="status"></p><div class="groups"></div><div class="more"></div>`;
   $("#sort").value=sort;
   $("#cq").oninput=e=>{ cq=e.target.value; drawList() }; $("#pub").onchange=e=>{ pub=e.target.value; drawList() }; $("#sort").onchange=e=>{ sort=e.target.value; drawList() };
   drawList();
 }
 const bySeries=(a,b)=>bare(a.vol).localeCompare(bare(b.vol))||a.year.localeCompare(b.year)||a.volId.localeCompare(b.volId)||a.num.localeCompare(b.num,undefined,{numeric:true});
-const sortComics=(list,how)=>list.sort(how==="added"?(a,b)=>b.at-a.at||bySeries(a,b):how==="old"?(a,b)=>(a.date||"9").localeCompare(b.date||"9")||bySeries(a,b):bySeries);
+const sortComics=(list,how)=>list.sort(how==="top"?(a,b)=>b.rating-a.rating||bySeries(a,b):how==="added"?(a,b)=>b.at-a.at||bySeries(a,b):how==="old"?(a,b)=>(a.date||"9").localeCompare(b.date||"9")||bySeries(a,b):bySeries);
 // Groups follow the chosen sort: a series sits where its first comic falls.
 function grouped(list){ const g=new Map(); for(const c of list){ const k=c.volId||c.vol; g.has(k)?g.get(k).push(c):g.set(k,[c]) } return g }
-function groupsHTML(groups,left){
+function groupsHTML(groups,left,extra){
   let html="";
   for(const g of groups.values()){
     if(left<=0) break; const c=g[0], year=g.find(x=>x.year)?.year, name=esc(c.vol);
-    html+=`<section class="group"><header><h2>${c.volId?`<a href="#series/${esc(c.volId)}">${name}</a>`:name}</h2><p>${[c.pub?PUBS[c.pub].name:"",esc(year),`${g.length} comic${g.length===1?"":"s"}`].filter(Boolean).join(", ")}</p></header><ul class="grid">${g.slice(0,left).map(issueCard).join("")}</ul></section>`;
+    html+=`<section class="group"><header><h2>${c.volId?`<a href="#series/${esc(c.volId)}">${name}</a>`:name}</h2><p>${[c.pub?PUBS[c.pub].name:"",esc(year),`${g.length} comic${g.length===1?"":"s"}`].filter(Boolean).join(", ")}</p></header><ul class="grid">${g.slice(0,left).map(c=>issueCard(c,extra)).join("")}</ul></section>`;
     left-=g.length;
   }
   return html;
 }
-function statsHTML(list,middle=""){
-  const own=list.filter(c=>c.owned), n=f=>list.filter(f).length, num=(v,t,c)=>`<li style="--c:${c}"><b>${v}</b><span>${t}</span></li>`;
+function statsHTML(list,middle="",extra){
+  const rated=list.filter(c=>c.rating), best=sortComics(rated.filter(c=>c.rating>=4),"top").slice(0,6), own=list.filter(c=>c.owned), n=f=>list.filter(f).length, num=(v,t,c)=>`<li style="--c:${c}"><b>${v}</b><span>${t}</span></li>`;
   if(!list.length) return '<div class="empty"><h2>No stats yet</h2><p>They appear once there are comics marked as Own, Want or Read.</p></div>';
   const tally=f=>{ const m=new Map(); for(const c of own){ const k=f(c); if(k) m.set(k,(m.get(k)||0)+1) } return [...m] };
   const bars=(title,rows)=>{ const max=Math.max(...rows.map(r=>r[1])); return rows.length?`<section class="group"><header><h2>${title}</h2></header><ul class="bars">${rows.map(([k,v])=>`<li><span>${esc(k)}</span><i style="width:${v/max*100}%"></i><b>${v}</b></li>`).join("")}</ul></section>`:"" };
-  return `<ul class="nums">${num(own.length,"owned","#9fd0ff")}${num(n(c=>c.want),"wanted","#ffb3b5")}${num(n(c=>c.read),"read","#ffd199")}${num(own.length?Math.round(own.filter(c=>c.read).length/own.length*100)+"%":"0%","of owned read","#ffec80")}${num(grouped(own).size,"series owned","#a9e3bf")}</ul>${middle}`
+  return `<ul class="nums">${num(own.length,"owned","#9fd0ff")}${num(n(c=>c.want),"wanted","#ffb3b5")}${num(n(c=>c.read),"read","#ffd199")}${num(own.length?Math.round(own.filter(c=>c.read).length/own.length*100)+"%":"0%","of owned read","#ffec80")}${num(grouped(own).size,"series owned","#a9e3bf")}${rated.length?num((rated.reduce((t,c)=>t+c.rating,0)/rated.length).toFixed(1)+" ★","average rating","#ffd6f0"):""}</ul>${middle}`
+    +(best.length?`<section class="group"><header><h2>Top rated</h2></header><ul class="grid">${best.map(c=>issueCard(c,x=>`<p class="why">${esc(x.vol)}</p>${extra?.(x)||""}`)).join("")}</ul></section>`:"")
     +bars("Owned by publisher",tally(c=>c.pub&&PUBS[c.pub].name).sort((a,b)=>b[1]-a[1]))
     +bars("Owned by decade",tally(c=>/^\d{4}/.test(c.date)?c.date.slice(0,3)+"0s":"").sort((a,b)=>a[0].localeCompare(b[0])))
     +bars("Biggest series",[...grouped(own).values()].sort((a,b)=>b.length-a.length).slice(0,8).map(g=>[g[0].vol+(g[0].year?` (${g[0].year})`:""),g.length]));
