@@ -215,18 +215,28 @@ const store = {
 // API responses are cached in IndexedDB so repeat visits make few requests.
 const cache = {
   mem:new Map(), db:null,
-  open(){ return this.db ||= new Promise(res=>{ try{
-    const r=indexedDB.open("longbox-cache",1);
-    r.onupgradeneeded=()=>r.result.createObjectStore("kv");
-    r.onsuccess=()=>res(r.result); r.onerror=()=>res(null);
-  }catch{ res(null) } }) },
-  async get(k,maxAge){
-    let hit=this.mem.get(k);
-    if(!hit){ const db=await this.open(); if(db) hit=await new Promise(res=>{ const r=db.transaction("kv").objectStore("kv").get(k); r.onsuccess=()=>res(r.result); r.onerror=()=>res(null) }) }
-    return hit && Date.now()-hit.t<maxAge ? hit.v : null;
+  open(){ return this.db ||= new Promise(res=>{
+    setTimeout(()=>res(null),4000); // some phones never answer
+    try{
+      const r=indexedDB.open("longbox-cache",1);
+      r.onupgradeneeded=()=>r.result.createObjectStore("kv");
+      r.onsuccess=()=>{ const d=r.result; d.onclose=()=>{ this.db=null }; d.onversionchange=()=>{ d.close(); this.db=null }; res(d) };
+      r.onerror=r.onblocked=()=>res(null);
+    }catch{ res(null) }
+  }) },
+  // Phones close the database when the page is in the background. Reopen once, then do without:
+  // a lost cache only means asking for the data again.
+  async run(mode,work){
+    for(let i=0;i<2;i++){
+      const db=await this.open(); if(!db) return null;
+      try{ return await new Promise((res,rej)=>{ const t=db.transaction("kv",mode), r=work(t.objectStore("kv")); r.onsuccess=()=>res(r.result); r.onerror=t.onabort=t.onerror=()=>rej(r.error||t.error); setTimeout(()=>res(null),4000) }) }
+      catch{ this.db=null }
+    }
+    return null;
   },
-  async set(k,v){ const e={t:Date.now(),v}; this.mem.set(k,e); const db=await this.open(); if(db) try{ db.transaction("kv","readwrite").objectStore("kv").put(e,k) }catch{} },
-  async clear(){ this.mem.clear(); const db=await this.open(); if(db) try{ db.transaction("kv","readwrite").objectStore("kv").clear() }catch{} }
+  async get(k,maxAge){ const hit=this.mem.get(k)||await this.run("readonly",s=>s.get(k)); return hit&&Date.now()-hit.t<maxAge?hit.v:null },
+  async set(k,v){ const e={t:Date.now(),v}; this.mem.set(k,e); await this.run("readwrite",s=>s.put(e,k)) },
+  async clear(){ this.mem.clear(); await this.run("readwrite",s=>s.clear()) }
 };
 
 let demo = store.get("longbox-demo")==="1";
