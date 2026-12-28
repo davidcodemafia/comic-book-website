@@ -170,7 +170,8 @@ dialog section p{margin:0 0 12px;color:var(--soft)}
 "use strict";
 const API = "https://comicvine.gamespot.com/api/";
 // Shared connection (api/comics.js) for visitors without their own key. Empty means everyone needs a key.
-const SHARED = location.hostname.endsWith(".vercel.app") ? "/api/comics" : "";
+const SHARED = location.hostname.endsWith(".vercel.app") ? "/api/comics"
+  : location.hostname.endsWith(".github.io") ? "https://comic-book-website-olive.vercel.app/api/comics" : "";
 const PUBS = { marvel:{id:31,name:"Marvel",check:/marvel/i}, dc:{id:10,name:"DC",check:/\bdc\b/i} };
 const PAGE = 40, DAY = 864e5;
 // Well-known series shown first when the search box is empty.
@@ -419,8 +420,11 @@ async function browse(my){
 
   function matches(){
     const n=bare(q), words=n.split(" ").filter(Boolean), first=new Map(FIRST.map((t,i)=>[bare(t),i]));
-    return catalogue.filter(v=>(!pub||v.pub===pub)&&words.every(w=>(v.key??=bare(v.name)).includes(w)))
-      .map(v=>[n?(v.key===n?0:v.key.startsWith(n)?1:2):(first.get(v.key)??999),v])
+    for(const v of catalogue) v.key??=bare(v.name);
+    // With no search, show one of each famous series before any others of the same name.
+    const seen=new Set(), famous=v=>{ const i=first.get(v.key); if(i===undefined) return 999; if(seen.has(v.key)) return 500+i; seen.add(v.key); return i };
+    return catalogue.filter(v=>(!pub||v.pub===pub)&&words.every(w=>v.key.includes(w)))
+      .map(v=>[n?(v.key===n?0:v.key.startsWith(n)?1:2):famous(v),v])
       .sort((a,b)=>a[0]-b[0]||(a[1].key<b[1].key?-1:a[1].key>b[1].key?1:0)).map(x=>x[1]);
   }
   function draw(){
