@@ -106,6 +106,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .stack .note{margin:0}
 .code{font:700 1.35rem/1.4 ui-monospace,Consolas,monospace;background:var(--well);border:3px dashed var(--ink);padding:10px 14px;overflow-wrap:anywhere;user-select:all}
 details{margin-top:18px;max-width:620px}summary{cursor:pointer}
+.why{font-size:.95rem!important;color:var(--ink)!important}
+.marks.two{grid-template-columns:1fr 1fr}
+.runs{max-width:none}.runs li>span{flex:1 1 240px}.runs li>.grid{flex-basis:100%;border:0;margin-top:8px}.runs .grid li{border:0;padding:0;display:flex;justify-content:flex-start;align-items:stretch;gap:0;flex-wrap:nowrap}.runs .grid b{font-size:1.75rem}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:0 0 40px;padding:0;list-style:none}
 .nums li{border:4px solid var(--ink);padding:14px 16px;background:var(--dots),var(--c,#fff)}
 .nums b{display:block;font:400 3rem/1 var(--loud);letter-spacing:.03em}
@@ -533,17 +536,17 @@ function groupsHTML(groups,left){
   }
   return html;
 }
-function statsHTML(list){
+function statsHTML(list,middle=""){
   const own=list.filter(c=>c.owned), n=f=>list.filter(f).length, num=(v,t,c)=>`<li style="--c:${c}"><b>${v}</b><span>${t}</span></li>`;
   if(!list.length) return '<div class="empty"><h2>No stats yet</h2><p>They appear once there are comics marked as Own, Want or Read.</p></div>';
   const tally=f=>{ const m=new Map(); for(const c of own){ const k=f(c); if(k) m.set(k,(m.get(k)||0)+1) } return [...m] };
   const bars=(title,rows)=>{ const max=Math.max(...rows.map(r=>r[1])); return rows.length?`<section class="group"><header><h2>${title}</h2></header><ul class="bars">${rows.map(([k,v])=>`<li><span>${esc(k)}</span><i style="width:${v/max*100}%"></i><b>${v}</b></li>`).join("")}</ul></section>`:"" };
-  return `<ul class="nums">${num(own.length,"owned","#9fd0ff")}${num(n(c=>c.want),"wanted","#ffb3b5")}${num(n(c=>c.read),"read","#ffd199")}${num(own.length?Math.round(own.filter(c=>c.read).length/own.length*100)+"%":"0%","of owned read","#ffec80")}${num(grouped(own).size,"series owned","#a9e3bf")}</ul>`
+  return `<ul class="nums">${num(own.length,"owned","#9fd0ff")}${num(n(c=>c.want),"wanted","#ffb3b5")}${num(n(c=>c.read),"read","#ffd199")}${num(own.length?Math.round(own.filter(c=>c.read).length/own.length*100)+"%":"0%","of owned read","#ffec80")}${num(grouped(own).size,"series owned","#a9e3bf")}</ul>${middle}`
     +bars("Owned by publisher",tally(c=>c.pub&&PUBS[c.pub].name).sort((a,b)=>b[1]-a[1]))
     +bars("Owned by decade",tally(c=>/^\d{4}/.test(c.date)?c.date.slice(0,3)+"0s":"").sort((a,b)=>a[0].localeCompare(b[0])))
     +bars("Biggest series",[...grouped(own).values()].sort((a,b)=>b.length-a.length).slice(0,8).map(g=>[g[0].vol+(g[0].year?` (${g[0].year})`:""),g.length]));
 }
-function statsPage(){ main.innerHTML=`<div class="volhead"><h2>Your stats</h2></div>${statsHTML(Object.values(comics))}` }
+function statsPage(){ main.innerHTML=`<div class="volhead"><h2>Your stats</h2></div>${statsHTML(Object.values(comics),'<div id="recs"></div>')}`; const box=$("#recs"); if(box) hooks.recommend?.(box,view) }
 function drawList(){
   const all=Object.values(comics).filter(c=>c[tab]), box=main.querySelector(".groups"), more=main.querySelector(".more"), words=norm(cq).split(" ").filter(Boolean);
   main.querySelector(".tools").hidden=!all.length; shown.clear();
@@ -575,7 +578,7 @@ $("#import").onchange=async e=>{
 addEventListener("storage",e=>{ if(e.key===shelf()){ loadComics(); counts(); tab==="browse"?refreshMarks():drawList() } });
 addEventListener("hashchange",route);
 loadComics(); counts(); route();
-if(ACCOUNTS && SHARED){ const s=document.createElement("script"); s.src="accounts.js"; document.body.append(s) }
+if(SHARED) for(const f of [ACCOUNTS&&"accounts.js","recommend.js"]) if(f){ const s=document.createElement("script"); s.src=f; s.async=false; document.body.append(s) }
 </script>
 </body>
 </html>

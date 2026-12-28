@@ -175,6 +175,14 @@ async function friendPage(name, my) {
   draw();
 }
 
+// Friends' collections for recommendations, kept for ten minutes.
+let shelves = null, shelvesAt = 0;
+hooks.friendShelves = async () => {
+  if (!account) return []; const who = account; if (!loaded) await load();
+  if (!shelves || shelves.who !== who || Date.now() - shelvesAt > 6e5) { const got = await Promise.allSettled(people.friends.slice(0, 12).map(async name => ({ name, comics: await pull(name) }))); shelves = { who, list: got.filter(r => r.status === "fulfilled").map(r => r.value) }; shelvesAt = Date.now(); }
+  return account === who ? shelves.list.filter(f => people.friends.includes(f.name)) : [];
+};
+
 /* ---------- go ---------- */
 badge();
 if (account) { start(); load().catch(() => {}); }
