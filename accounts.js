@@ -102,7 +102,7 @@ function signInPage(mode, msg = "") {
     ${mode === "reset" ? '<label>Recovery code<input name="code" type="text" autocomplete="off" spellcheck="false" required></label>' : ""}
     <label>${mode === "reset" ? "New password" : "Password"}<input name="password" type="password" autocomplete="${mode === "login" ? "current-password" : "new-password"}" required ${mode === "login" ? "" : 'minlength="8"'} maxlength="200"></label>
     ${mode === "login" ? "" : '<p class="note">At least 8 characters. Don\'t reuse one from another site.</p>'}
-    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists. <a href="privacy.html">How your details are used</a></p>' : ""}
+    ${mode === "signup" ? '<p class="note">Only your username is shown to others. Friends you accept can see your Own, Want and Read lists.</p>' : ""}
     <button class="btn main">${T[1]}</button></form>
     <p class="error" role="alert">${esc(msg)}</p>
     <div class="row">${mode !== "login" ? '<button class="btn" data-go="login">Sign in instead</button>' : '<button class="btn" data-go="signup">Create an account</button><button class="btn" data-go="reset">Forgot password</button>'}</div></div>`;
