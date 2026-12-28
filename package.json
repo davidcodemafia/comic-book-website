@@ -1,0 +1,5 @@
+{
+  "name": "comic-book-website",
+  "private": true,
+  "dependencies": { "pg": "^8.16.0" }
+}
