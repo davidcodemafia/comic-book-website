@@ -110,7 +110,7 @@ function issueCard(c,extra){
   shown.set(c.id,c);
   const art=coverHTML(c.vol,c.num,c.pub,c.img);
   const sub=when(c.date);
-  return `<li class="card" data-id="${esc(c.id)}">${c.url?`<a class="cover ${c.pub}" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(c.vol)} #${esc(c.num)} on Comic Vine">${art}</a>`:`<div class="cover ${c.pub}" aria-hidden="true">${art}</div>`}
+  return `<li class="card" data-id="${esc(c.id)}"><button class="cover ${c.pub}" data-view="${esc(c.id)}" aria-label="Look at ${esc(c.vol)} #${esc(c.num)} in 3D">${art}</button>
     <h3>#${esc(c.num)}</h3><p>${c.title?esc(c.title)+"<br>":""}${sub}</p>${extra?.(c)||""}<div class="rate">${rateHTML(c)}</div><div class="marks">${marks(c)}</div></li>`;
 }
 const stars=n=>"★".repeat(n)+"☆".repeat(5-n);
@@ -129,7 +129,7 @@ $("#toast button").onclick=()=>{ $("#toast").hidden=true; undoFn?.() };
 function pow(b,k){
   const r=b.getBoundingClientRect(), d=document.createElement("div"); d.className="pow"; d.setAttribute("aria-hidden","true");
   d.innerHTML=`<b>${ {owned:"Got it!",want:"Want!",read:"Done!"}[k] }</b>`; d.style.left=Math.min(Math.max(r.left+r.width/2,80),innerWidth-80)+"px"; d.style.top=r.top+"px";
-  document.body.append(d); setTimeout(()=>d.remove(),800);
+  (document.querySelector("dialog[open]")||document.body).append(d); setTimeout(()=>d.remove(),800);
 }
 function setMark(c,k,on){
   const m=comics[c.id]||{...c,owned:false,want:false,read:false,at:Date.now(),rating:0,note:"",share:false}; // never copy a friend's rating or note
@@ -165,30 +165,35 @@ const SHOPS=[
 ];
 const findButton=()=>'<button class="btn find" data-find>Find it cheap</button>';
 main.addEventListener("click",e=>{
-  const b=e.target.closest("[data-find]"); if(!b) return;
-  const c=shown.get(b.closest(".card").dataset.id), q=`${c.vol.replace(/^the /i,"").replace(/["()]/g," ")} ${c.num}`.replace(/\s+/g," ").trim();
+  const b=e.target.closest("[data-find]"); if(b) openFind(shown.get(b.closest(".card").dataset.id));
+});
+function openFind(c){
+  const q=`${c.vol.replace(/^the /i,"").replace(/["()]/g," ")} ${c.num}`.replace(/\s+/g," ").trim();
   $("#findTitle").textContent=`${c.vol} #${c.num}`;
   $("#findCheck").textContent=["Check before you buy:",when(c.date)&&`this issue is from ${when(c.date)}`,c.year&&`${when(c.date)?"in":"it's from"} the series that began in ${c.year}`].filter(Boolean).join(" ")+(when(c.date)||c.year?".":" make sure it's the right series and issue.");
   $("#shops").innerHTML=SHOPS.map(([name,what,url,make])=>`<li><a class="btn" href="${esc(url+encodeURIComponent(make?make(q):q))}" target="_blank" rel="noopener noreferrer">${name}</a><span>${what}</span></li>`).join("");
   $("#find").showModal();
-});
+}
 $("#findClose").onclick=()=>$("#find").close();
 
 /* ---------- ratings and notes ---------- */
 let rating=null; // the comic being rated
 main.addEventListener("click",e=>{
-  const b=e.target.closest("[data-rate]"); if(!b) return;
-  rating=shown.get(b.closest(".card").dataset.id); const m=comics[rating.id], f=$("#rateForm");
+  const b=e.target.closest("[data-rate]"); if(b) openRate(shown.get(b.closest(".card").dataset.id));
+});
+function openRate(c){
+  rating=c; const m=comics[rating.id], f=$("#rateForm");
   $("#rateTitle").textContent=`${rating.vol} #${rating.num}`; f.reset();
   if(m?.rating) f.elements.stars.value=m.rating; f.elements.note.value=m?.note||""; f.elements.share.checked=!!m?.share;
   $("#rateHint").hidden=!!m; $("#rateClear").hidden=!(m?.rating||m?.note); $("#shareRow").hidden=!account; $("#rate").showModal();
-});
+}
 function saveRating(n,note,share){
   const c=rating, undo=snapshot(), isNew=!comics[c.id]; $("#rate").close();
   if(isNew){ if(!n&&!note) return; setMark(c,"read",true) } // rating a comic means you've read it
   Object.assign(comics[c.id],{rating:n,note,share:!!note&&share}); save();
   if(tab==="browse") refreshMarks(); else drawList();
-  main.querySelector(`.card[data-id="${c.id}"] [data-rate]`)?.focus({preventScroll:true});
+  hooks.changed?.(); hooks.view?.paint();
+  if(!$("#viewer").open) main.querySelector(`.card[data-id="${c.id}"] [data-rate]`)?.focus({preventScroll:true});
   if(storageOK) toast(!n&&!note?"Rating and note removed":isNew?"Saved, and marked as Read":"Saved",undo);
 }
 $("#rateForm").onsubmit=e=>{ e.preventDefault(); const f=e.target.elements; saveRating(+f.stars.value||0,f.note.value.trim(),f.share.checked) };
@@ -201,7 +206,7 @@ function getCatalogue(){ return catLoad ||= shared.catalogue().then(c=>catalogue
 const pubSelect=()=>`<select id="pub" aria-label="Publisher"><option value="">Marvel and DC</option><option value="marvel"${pub==="marvel"?" selected":""}>Marvel</option><option value="dc"${pub==="dc"?" selected":""}>DC</option></select>`;
 
 function route(){
-  const h=location.hash.slice(1)||"browse", my=++view; shown.clear(); hooks.profile?.clearWall();
+  const h=location.hash.slice(1)||"browse", my=++view; shown.clear(); hooks.changed=null; hooks.profile?.clearWall();
   const series=/^series\/([\w-]+)$/.exec(h);
   tab=["owned","want","read"].includes(h)?h:"browse";
   document.body.dataset.tab=tab;

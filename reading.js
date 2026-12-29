@@ -86,7 +86,7 @@ function orderPage(o, my) {
     box.innerHTML = `<section class="nextup"><div class="cover ${n.pub}">${coverHTML(n.name, String(n.n), n.pub)}</div><div><p class="kick">${tally(all)[0] ? "Next up" : "Start here"}</p><h3>${esc(n.name)} #${n.n}</h3><p>${esc(ch.title)}${ch.book && have(ch.book) ? ". It's in your Premier Collection book." : ""}</p><button class="btn main" id="readIt" disabled>I've read it</button></div></section>`;
     issuesFor([n]).then(([q]) => { if (!alive() || nextId !== id) return; const b = $("#readIt"); if (!q) { b.textContent = "Not on Comic Vine"; return; } box.querySelector(".cover").innerHTML = coverHTML(q.vol, q.num, q.pub, q.img); b.disabled = false; b.onclick = () => { pow(b, "read"); setMark(q, "read", true); save(); refreshMarks(); paintAll(); }; }).catch(e => { if (alive() && nextId === id) $("#readIt").textContent = "Needs internet"; });
   };
-  paintAll();
+  paintAll(); hooks.changed = () => { if (alive()) paintAll(); };
   const list = main.querySelector(".steps");
   list.onclick = async e => {
     const li = e.target.closest("[data-step]"); if (!li) return; const c = o.chapters[li.dataset.step], inside = li.querySelector(".inside"), b = e.target.closest("[data-open]"), bk = e.target.closest("[data-book]"), every = e.target.closest("[data-every]");

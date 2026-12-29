@@ -31,6 +31,18 @@
 </div>
 <footer><div class="wrap"><span>Comic data and covers from <a href="https://comicvine.gamespot.com/">Comic Vine</a>. A personal, non-commercial project, not affiliated with Marvel or DC.</span></div></footer>
 
+<dialog id="viewer" aria-labelledby="viewTitle">
+  <button class="btn" id="viewClose" aria-label="Close">✕</button>
+  <div id="stage" tabindex="0" role="application" aria-label="3D comic. Drag it, or use the arrow keys, to turn it. Plus and minus zoom."></div>
+  <div class="viewSide">
+    <h2 id="viewTitle"></h2>
+    <p id="viewInfo"></p>
+    <div class="row"><button class="btn" id="viewFlip">Flip it</button><button class="btn" id="viewOpen">Open it</button><button class="btn" id="viewReset">Reset</button></div>
+    <div class="rate" id="viewRate"></div><div class="marks" id="viewMarks"></div>
+    <div class="row"><button class="btn main" id="viewFind">Find it cheap</button><a class="btn" id="viewLink" target="_blank" rel="noopener noreferrer">See it on Comic Vine</a></div>
+    <p class="note">Drag to turn it. Pinch or scroll to zoom.</p>
+  </div>
+</dialog>
 <dialog id="rate" aria-labelledby="rateTitle">
   <h2 id="rateTitle"></h2>
   <form id="rateForm">
@@ -90,6 +102,7 @@
 <script src="app.js"></script>
 <script src="profile.js"></script>
 <script src="accounts.js"></script>
+<script src="viewer.js"></script>
 <script src="recommend.js"></script>
 <script src="reading.js"></script>
 </body>

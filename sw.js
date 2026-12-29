@@ -1,7 +1,7 @@
 // Lets the site open without signal. It keeps a copy of the site's own files and nothing else:
 // accounts and comic data are never stored here.
-const NAME = "comic-stash-3";
-const FILES = ["./", "style.css", "app.js", "profile.js", "accounts.js", "recommend.js", "reading.js", "manifest.webmanifest", "fonts/bangers.woff2", "fonts/comic-neue-bold.woff2", "icons/192.png"];
+const NAME = "comic-stash-4";
+const FILES = ["./", "style.css", "app.js", "profile.js", "accounts.js", "viewer.js", "recommend.js", "reading.js", "manifest.webmanifest", "fonts/bangers.woff2", "fonts/comic-neue-bold.woff2", "icons/192.png"];
 const known = new Set(FILES.map(f => new URL(f, self.location).href));
 
 let weakUntil = 0; // after one slow answer, stop waiting for the rest of the page
